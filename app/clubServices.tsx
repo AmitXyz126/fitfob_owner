@@ -376,7 +376,7 @@ export default function ClubServicesScreen() {
         </TouchableOpacity>
 
         <Text className="font-sans font-bold text-[18px] text-[#1C1C1C] text-center flex-1 mr-10">
-          Club Fitness Types & Services
+          Club Services
         </Text>
       </View>
 

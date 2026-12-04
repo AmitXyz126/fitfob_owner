@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import api from '@/api/apiInstance';
 import { ENDPOINTS } from '@/api/endpoint';
 import { userDetailsApi } from '@/api/userdetailsApi';
@@ -67,7 +68,7 @@ console.log(initialData,"initialdata")
     }
     if (!str) return '';
     if (str.startsWith('/')) {
-      const baseUrl = process.env.EXPO_PUBLIC_API_URL || '';
+      const baseUrl = getApiBaseUrl();
       if (baseUrl) {
         const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
         return `${cleanBase}${str}`;

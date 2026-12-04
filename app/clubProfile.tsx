@@ -41,6 +41,8 @@ import LineGradient from '@/components/lineGradient/LineGradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialIcons, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
+import { EnvironmentFooter } from '@/components/EnvironmentFooter';
 import { useUserDetail, useClubOwnerMe } from '@/hooks/useUserDetail';
 
 const getServiceIcon = (name: string) => {
@@ -507,7 +509,7 @@ const ClubProfileScreen = () => {
     }
     if (!str) return '';
     if (str.startsWith('/')) {
-      const baseUrl = process.env.EXPO_PUBLIC_API_URL || '';
+      const baseUrl = getApiBaseUrl();
       if (baseUrl) {
         const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
         return `${cleanBase}${str}`;
@@ -810,6 +812,68 @@ const ClubProfileScreen = () => {
         </View>
       </View>
 
+      {/* Banner */}
+      <View className="mb-2 overflow-hidden rounded-[16px]">
+        <ImageBackground
+          source={require('../assets/images/bgprofile.png')}
+          className="justify-center p-4"
+          fadeDuration={0}
+          resizeMode="cover">
+          <View className="flex-row items-center">
+            <View className="relative">
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push('/EditClubDetails')}>
+                <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-white/50 bg-white/30">
+                  <Image
+                    // --- DYNAMIC IMAGE WITH FALLBACK ON ERROR ---
+                    source={
+                      profileImageUri && !imageError
+                        ? { uri: profileImageUri }
+                        : require('../assets/images/fitfob_profile.png')
+                    }
+                    fadeDuration={0}
+                    onError={() => setImageError(true)}
+                    className="h-14 w-14 rounded-full"
+                    resizeMode={profileImageUri && !imageError ? 'cover' : 'contain'}
+                  />
+
+                  <View className="absolute bottom-0 right-0 rounded-full border border-white bg-[#F6163C] p-1">
+                    <MaterialIcons name="edit" size={10} color="white" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => router.push('/EditClubDetails')}
+                className="absolute -bottom-1 -right-1 rounded-full bg-white p-1.5 shadow-md">
+                <SquarePen size={14} color="#EF4444" strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
+
+            <View className="ml-4 flex-1">
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center">
+                  {/* --- DYNAMIC NAME --- */}
+                  <Text className="mr-2 font-bold text-xl text-white">{ownerName}</Text>
+                  <Image className="h-5 w-5" source={require('../assets/images/white-tick.png')} />
+                </View>
+                <TouchableOpacity
+                  onPress={() => router.push('/EditClubDetails')}
+                  className="flex-row items-center rounded-full bg-white/20 px-3 py-1 border border-white/30">
+                  <SquarePen size={12} color="#FFF" style={{ marginRight: 4 }} />
+                  <Text className="font-semibold text-[11px] text-white">Edit Details</Text>
+                </TouchableOpacity>
+              </View>
+              <Text className="text-sm text-white/90">{ownerEmail}</Text>
+            </View>
+          </View>
+          <View className="my-3">
+            <LineGradient isWhite={true} />
+          </View>
+          <FitnessServicePills services={servicesList} />
+        </ImageBackground>
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -820,70 +884,10 @@ const ClubProfileScreen = () => {
             tintColor="#F6163C"
           />
         }>
-        {/* Banner */}
-        <View className="mb-2 overflow-hidden rounded-[16px]">
-          <ImageBackground
-            source={require('../assets/images/bgprofile.png')}
-            className="justify-center p-4"
-            fadeDuration={0}
-            resizeMode="cover">
-            <View className="flex-row items-center">
-              <View className="relative">
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => router.push('/EditClubDetails')}>
-                  <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-white/50 bg-white/30">
-                    <Image
-                      // --- DYNAMIC IMAGE WITH FALLBACK ON ERROR ---
-                      source={
-                        profileImageUri && !imageError
-                          ? { uri: profileImageUri }
-                          : require('../assets/images/fitfob_profile.png')
-                      }
-                      fadeDuration={0}
-                      onError={() => setImageError(true)}
-                      className="h-14 w-14 rounded-full"
-                      resizeMode={profileImageUri && !imageError ? 'cover' : 'contain'}
-                    />
 
-                    <View className="absolute bottom-0 right-0 rounded-full border border-white bg-[#F6163C] p-1">
-                      <MaterialIcons name="edit" size={10} color="white" />
-                    </View>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => router.push('/EditClubDetails')}
-                  className="absolute -bottom-1 -right-1 rounded-full bg-white p-1.5 shadow-md">
-                  <SquarePen size={14} color="#EF4444" strokeWidth={2.5} />
-                </TouchableOpacity>
-              </View>
-
-              <View className="ml-4 flex-1">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center">
-                    {/* --- DYNAMIC NAME --- */}
-                    <Text className="mr-2 font-bold text-xl text-white">{ownerName}</Text>
-                    <Image className="h-5 w-5" source={require('../assets/images/white-tick.png')} />
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => router.push('/EditClubDetails')}
-                    className="flex-row items-center rounded-full bg-white/20 px-3 py-1 border border-white/30">
-                    <SquarePen size={12} color="#FFF" style={{ marginRight: 4 }} />
-                    <Text className="font-semibold text-[11px] text-white">Edit Details</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text className="text-sm text-white/90">{ownerEmail}</Text>
-              </View>
-            </View>
-            <View className="my-3">
-              <LineGradient isWhite={true} />
-            </View>
-            <FitnessServicePills services={servicesList} />
-          </ImageBackground>
-        </View>
 
         {/* Menu Section */}
-        <View className="mb-16 rounded-3xl  px-4 py-2">
+        <View className="mb-4 rounded-3xl  px-4 py-2">
           {/* --- DYNAMIC ADDRESS --- */}
           <MenuOption
             onPress={() => router.push('/ClubLocationScreen')}
@@ -939,7 +943,7 @@ const ClubProfileScreen = () => {
 
           <MenuOption
             icon={Layers}
-            title="Club Types & Services"
+            title="Services"
             value={
               clubCategory
                 ? `${clubCategory} • ${servicesList.length} Services`
@@ -962,7 +966,6 @@ const ClubProfileScreen = () => {
             icon={UserPlus}
             title="Offline Members"
             value="Add & Manage"
-            showBadge={true}
             onPress={() => {
               console.log('👉 [clubProfile] Navigating to /offline-members');
               (router.push as any)('/offline-members');
@@ -991,6 +994,8 @@ const ClubProfileScreen = () => {
             onPress={() => router.push('/ChangePasswordScreen')}
           />
         </View>
+
+        <EnvironmentFooter appName="FitFob Club" appType="owner" />
       </ScrollView>
 
       {/* Logout Button (Fixed at bottom) */}
@@ -1017,7 +1022,7 @@ const ClubProfileScreen = () => {
 
               console.log('⏳ [LOGOUT] Calling useAuthStore.getState().logOut()...');
               await useAuthStore.getState().logOut();
-              console.log('✅ [LOGOUT] useAuthStore logOut completed. User data preserved for next login.');
+              console.log('✅ [LOGOUT] useAuthStore logOut completed. All user data & caches cleared.');
 
               const canGoBack = router.canGoBack();
               console.log('🔙 [LOGOUT] router.canGoBack():', canGoBack);

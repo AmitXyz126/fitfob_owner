@@ -4,6 +4,7 @@ import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { checkinApi, CheckinItemData, CheckinQueryParams } from '@/api/checkinApi';
 import { useCheckinStore } from '@/store/useCheckinStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 export interface FormattedCheckinItem {
   id: string;
@@ -132,7 +133,7 @@ export const cleanImageUrl = (rawVal: any): string => {
 
   // If relative path from Strapi (e.g. /uploads/image.jpg)
   if (clean.startsWith('/')) {
-    const baseUrl = process.env.EXPO_PUBLIC_API_URL || '';
+    const baseUrl = getApiBaseUrl();
     if (baseUrl) {
       const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
       clean = `${cleanBase}${clean}`;
