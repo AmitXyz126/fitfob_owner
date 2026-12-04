@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,9 @@ import {
   RefreshControl,
   ActivityIndicator,
   StyleSheet,
+  Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,10 @@ import { TrialItem } from '@/api/trialApi';
 export default function TrialManagerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const isInitialFocusRef = useRef(true);
+  const canAutoRefetchRef = useRef(true);
 
   const {
     todayTrials,
@@ -33,16 +38,47 @@ export default function TrialManagerScreen() {
     toggleTrialEnabled,
     incrementLimit,
     decrementLimit,
+    hasPendingChanges,
     isLoading,
     isRefetching,
     isUpdating,
     refetch,
     error,
-  } = useTrialSettings();
+  } = useTrialSettings({
+    refetchInterval: isScreenFocused ? 10000 : false,
+  });
+
+  useEffect(() => {
+    canAutoRefetchRef.current = !hasPendingChanges && !isUpdating;
+  }, [hasPendingChanges, isUpdating]);
+
+  // Track focus and silently refetch when returning to Trial Manager screen
+  useFocusEffect(
+    useCallback(() => {
+      setIsScreenFocused(true);
+      if (isInitialFocusRef.current) {
+        isInitialFocusRef.current = false;
+      } else if (canAutoRefetchRef.current) {
+        refetch();
+      }
+      return () => {
+        setIsScreenFocused(false);
+      };
+    }, [refetch])
+  );
 
   const handleScanPress = (item?: TrialItem) => {
     // Navigate to the check-in scanner screen
     router.push('/(tabs)/checkins');
+  };
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsManualRefreshing(false);
+    }
   };
 
   return (
@@ -98,10 +134,8 @@ export default function TrialManagerScreen() {
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
-                refreshing={isRefetching}
-                onRefresh={() => {
-                  refetch();
-                }}
+                refreshing={isManualRefreshing}
+                onRefresh={handleManualRefresh}
                 colors={['#E23744']}
                 tintColor="#E23744"
               />
@@ -115,6 +149,7 @@ export default function TrialManagerScreen() {
               onIncrement={incrementLimit}
               onDecrement={decrementLimit}
               isUpdating={isUpdating}
+              hasPendingChanges={hasPendingChanges}
             />
 
             {/* Quick Link to Trial Guests Screen */}
@@ -235,7 +270,7 @@ export default function TrialManagerScreen() {
                 <View style={styles.leadsIconBox}>
                   <Ionicons name="people" size={20} color="#E23744" />
                 </View>
-                <Text style={styles.leadsLabel}>Free leads this month</Text>
+                <Text style={styles.leadsLabel}>{'Total trial this month"'}</Text>
               </View>
               <Text style={styles.leadsValue}>{freeLeadsCount}</Text>
             </View>
@@ -258,7 +293,7 @@ export default function TrialManagerScreen() {
           <View
             style={[
               styles.bottomBar,
-              { paddingBottom: Math.max(insets.bottom, 16) },
+              { paddingBottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) },
             ]}>
             <TouchableOpacity
               activeOpacity={0.85}

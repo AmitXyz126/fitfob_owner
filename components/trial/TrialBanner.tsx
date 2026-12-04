@@ -11,6 +11,7 @@ interface TrialBannerProps {
   onIncrement: () => void;
   onDecrement: () => void;
   isUpdating?: boolean;
+  hasPendingChanges?: boolean;
 }
 
 export const TrialBanner: React.FC<TrialBannerProps> = ({
@@ -21,8 +22,9 @@ export const TrialBanner: React.FC<TrialBannerProps> = ({
   onIncrement,
   onDecrement,
   isUpdating = false,
+  hasPendingChanges = false,
 }) => {
-  const isDecrementDisabled = dailyTrialLimit <= minLimit || isUpdating;
+  const isDecrementDisabled = dailyTrialLimit <= minLimit;
 
   return (
     <View style={styles.cardWrapper}>
@@ -78,7 +80,6 @@ export const TrialBanner: React.FC<TrialBannerProps> = ({
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={onIncrement}
-            disabled={isUpdating}
             style={styles.counterButton}>
             <Ionicons name="add" size={20} color="#E23744" />
           </TouchableOpacity>
@@ -86,7 +87,7 @@ export const TrialBanner: React.FC<TrialBannerProps> = ({
 
         {/* Footnote text */}
         <Text style={styles.footnoteText}>
-          Busy floor? Lower today's slots. New bookings move to the next open day.
+          Busy floor? Lower today&apos;s slots. New bookings move to the next open day.
         </Text>
       </LinearGradient>
     </View>

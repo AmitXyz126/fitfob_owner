@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Image, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Bell } from 'lucide-react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Container } from '@/components/Container';
@@ -27,6 +28,7 @@ const DetailRow = ({
 
 const BankSummaryScreen = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
   return (
@@ -71,7 +73,9 @@ const BankSummaryScreen = () => {
       </View>
 
       {/* Bottom Button */}
-      <View className="absolute bottom-6 left-5 right-5">
+      <View
+        style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+        className="absolute left-5 right-5">
            <Button onPress={()=> router.replace('/(tabs)') } title={'Back to Main Menu'} />
        </View>
     </Container>

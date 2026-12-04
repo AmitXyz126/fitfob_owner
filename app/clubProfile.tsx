@@ -13,7 +13,9 @@ import {
   Easing,
   StyleSheet,
   RefreshControl,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronLeft,
   ChevronRight,
@@ -407,6 +409,7 @@ const resolveTimingRange = (
 
 const ClubProfileScreen = () => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   // --- States for Dynamic Data ---
   const { user } = useAuthStore();
@@ -991,7 +994,12 @@ const ClubProfileScreen = () => {
       </ScrollView>
 
       {/* Logout Button (Fixed at bottom) */}
-      <View className="bg-white py-5 border-t border-slate-50">
+      <View
+        style={{
+          paddingTop: 14,
+          paddingBottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 24 : 20),
+        }}
+        className="bg-white border-t border-slate-100">
         <TouchableOpacity
           onPress={async () => {
             console.log('🚪 [LOGOUT] === LOGOUT PROCESS INITIATED ===');

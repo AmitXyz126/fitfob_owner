@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, FlatList, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, Switch, ActivityIndicator, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Container } from '@/components/Container';
@@ -167,6 +168,7 @@ const MASTER_AMENITIES: MasterAmenity[] = [
 
 export default function ClubAmenitiesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
   const { profileStatus, updateClubOwner, refetch } = useUserDetail();
   const { data: myOwnerData } = useClubOwnerMe();
@@ -370,11 +372,13 @@ export default function ClubAmenitiesScreen() {
         renderItem={renderAmenityItem}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 90, 110) }}
       />
 
       {/* Bottom Save Button */}
-      <View className="absolute bottom-6 left-4 right-4 bg-white py-2">
+      <View
+        style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+        className="absolute left-4 right-4 bg-white py-2">
         <TouchableOpacity
           onPress={handleSave}
           disabled={isSaving}

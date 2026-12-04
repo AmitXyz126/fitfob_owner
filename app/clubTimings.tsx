@@ -8,7 +8,9 @@ import {
   Animated,
   Easing,
   Alert,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Container } from '@/components/Container';
@@ -33,6 +35,7 @@ const DAYS_CONFIG = [
 
 export default function ClubTimingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const userKey = user?.id || user?.email || 'guest';
@@ -812,7 +815,7 @@ export default function ClubTimingsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         className="flex-1 px-1"
-        contentContainerStyle={{ paddingBottom: 100 }}>
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 100, 120) }}>
         {/* CLOCK ANIMATION ICON */}
         <View className="items-center mt-2 mb-4">
           <View className="h-20 w-20 items-center justify-center rounded-full bg-[#FFF0F2] mb-3">
@@ -1194,7 +1197,12 @@ export default function ClubTimingsScreen() {
       </ScrollView>
 
       {/* --- FIXED BOTTOM ACTION BUTTONS --- */}
-      <View className="absolute bottom-0 left-0 right-0 border-t border-slate-100 bg-white px-5 py-4">
+      <View
+        style={{
+          paddingTop: 14,
+          paddingBottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 24 : 18),
+        }}
+        className="absolute bottom-0 left-0 right-0 border-t border-slate-100 bg-white px-5">
         <View className="flex-row gap-3">
           <View className="flex-1">
             <Button

@@ -387,14 +387,6 @@ const HomeScreen = () => {
     return rawName;
   };
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 16) return 'Good Afternoon';
-    if (hour < 20) return 'Good Evening';
-    return 'Good Night';
-  };
-
   const ownerName = getDisplayName();
   const pData = profileStatus?.data || profileStatus || {};
   const clubName =
@@ -406,7 +398,6 @@ const HomeScreen = () => {
     pData?.club_name ||
     storedClubName ||
     'Fitfob fitness Club';
-  const greeting = getGreeting();
 
   return (
     <Container style={{ paddingBottom: 0 }}>
@@ -451,7 +442,7 @@ const HomeScreen = () => {
                   Welcome to {clubName}
                 </Text>
                 <Text className="text-[18px] font-bold text-slate-900 leading-[24px]" numberOfLines={2}>
-                  {greeting}, {ownerName}
+                  {ownerName}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -529,7 +520,7 @@ const HomeScreen = () => {
             {/* Today's Check-ins Card */}
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => router.push('/checkins')}
+              onPress={() => router.push('/checkin-list')}
               style={styles.statsCardRed}
               className="mr-3 flex-1 rounded-[24px] overflow-hidden border border-red-100/80 bg-white">
               <LinearGradient

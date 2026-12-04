@@ -342,7 +342,9 @@ const ManageBankScreen = () => {
 
       {/* Bottom Withdrawal Button - Hidden when modal is open so nothing peeks out on Android */}
       {!actionBank && (
-        <View className="absolute bottom-6 left-5 right-5">
+        <View
+          style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+          className="absolute left-5 right-5">
           <Button
             onPress={handleWithdrawal}
             title="Withdrawal"

@@ -12,6 +12,9 @@ import {
   Modal,
   StyleSheet,
   Pressable,
+  ScrollView,
+  useWindowDimensions,
+  BackHandler,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -127,6 +130,13 @@ const formatDisplayDate = (ymdStr?: string | null): string => {
   const m = parseInt(parts[1], 10) - 1;
   const d = parseInt(parts[2], 10);
   return `${d} ${monthNames[m] || ''}, ${y}`;
+};
+
+const isTrialCheckin = (item: any): boolean => {
+  const cType = (item?.checkinType || '').toLowerCase().trim();
+  const sType = (item?.subscriptionType || '').toLowerCase().trim();
+  const badgeType = (item?.type || '').toLowerCase().trim();
+  return cType === 'trial' || sType.includes('trial') || badgeType === 'trial';
 };
 
 const SkeletonBox = ({ style, className }: { style?: any; className?: string }) => {
@@ -253,7 +263,8 @@ const CheckinItem = ({ item, index, scrollY, onSelect }: any) => {
           style={{
             backgroundColor: `${item.color}15`,
             borderColor: `${item.color}25`,
-            width: 90,
+            minWidth: 88,
+            paddingHorizontal: 10,
           }}
           className="flex-row items-center justify-center rounded-full border py-1.5">
           <Image
@@ -280,12 +291,16 @@ const CheckinList = () => {
   const [search, setSearch] = useState('');
   const [selectedMember, setSelectedMember] = useState<any>(null);
   const [filterType, setFilterType] = useState<'all' | 'local' | 'outdoor'>('all');
+  const [userTypeFilter, setUserTypeFilter] = useState<'all' | 'trial' | 'regular'>('all');
   const [dateFilter, setDateFilter] = useState<'today' | 'yesterday' | 'custom'>('today');
   const [customStartDate, setCustomStartDate] = useState<string | null>(null);
   const [customEndDate, setCustomEndDate] = useState<string | null>(null);
 
-  // Custom Calendar Modal States
+  // Filter & Custom Calendar Modal States
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [filterModalTab, setFilterModalTab] = useState<'type' | 'date'>('type');
+  const [tempUserType, setTempUserType] = useState<'all' | 'trial' | 'regular'>('all');
+  const [hasEditedDateInModal, setHasEditedDateInModal] = useState(false);
   const [calMonth, setCalMonth] = useState<number>(new Date().getMonth());
   const [calYear, setCalYear] = useState<number>(new Date().getFullYear());
   const [tempStartDate, setTempStartDate] = useState<string | null>(null);
@@ -293,6 +308,7 @@ const CheckinList = () => {
   const [activeDateStep, setActiveDateStep] = useState<'from' | 'to'>('from');
 
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [currentPage, setCurrentPage] = useState(1);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [showPagination, setShowPagination] = useState(false);
@@ -353,6 +369,16 @@ const CheckinList = () => {
     refetch();
   }, [refetch]);
 
+  // Handle Android hardware back button when Filter sheet is open
+  useEffect(() => {
+    if (!showDatePicker) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowDatePicker(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [showDatePicker]);
+
   const matchesDate = useCallback(
     (item: any) => {
       const itemDates = getItemDates(item);
@@ -379,10 +405,39 @@ const CheckinList = () => {
     [dateFilter, customStartDate, customEndDate]
   );
 
+  const matchesUserType = useCallback(
+    (item: any) => {
+      if (userTypeFilter === 'all') return true;
+      const isTrial = isTrialCheckin(item);
+      return userTypeFilter === 'trial' ? isTrial : !isTrial;
+    },
+    [userTypeFilter]
+  );
+
+  const userTypeCounts = useMemo(() => {
+    const searchLower = search.toLowerCase().trim();
+    const list = (allCheckins || []).filter((item) => {
+      if (!matchesDate(item)) return false;
+      if (!searchLower) return true;
+      const name = (item.name || '').toLowerCase();
+      return name.includes(searchLower);
+    });
+
+    const trial = list.filter(isTrialCheckin).length;
+    const regular = list.length - trial;
+
+    return {
+      all: list.length,
+      trial,
+      regular,
+    };
+  }, [allCheckins, search, matchesDate]);
+
   const counts = useMemo(() => {
     const searchLower = search.toLowerCase().trim();
     const list = (allCheckins || []).filter((item) => {
       if (!matchesDate(item)) return false;
+      if (!matchesUserType(item)) return false;
       if (!searchLower) return true;
       const name = (item.name || '').toLowerCase();
       return name.includes(searchLower);
@@ -400,12 +455,13 @@ const CheckinList = () => {
       local,
       outdoor,
     };
-  }, [allCheckins, search, matchesDate]);
+  }, [allCheckins, search, matchesDate, matchesUserType]);
 
   const filteredData = useMemo(() => {
     const searchLower = search.toLowerCase().trim();
     return (allCheckins || []).filter((item) => {
       if (!matchesDate(item)) return false;
+      if (!matchesUserType(item)) return false;
       const name = (item.name || '').toLowerCase();
       const matchesSearch = !searchLower || name.includes(searchLower);
 
@@ -419,7 +475,7 @@ const CheckinList = () => {
 
       return matchesSearch && matchesFilter;
     });
-  }, [allCheckins, search, filterType, matchesDate]);
+  }, [allCheckins, search, filterType, matchesDate, matchesUserType]);
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE));
 
@@ -500,7 +556,7 @@ const CheckinList = () => {
     setCurrentPage(1);
     setIsPageLoading(false);
     setShowPagination(false);
-  }, [search, filterType, dateFilter, customStartDate, customEndDate]);
+  }, [search, filterType, userTypeFilter, dateFilter, customStartDate, customEndDate]);
 
   // Calendar Grid Days Calculation
   const calendarDays = useMemo(() => {
@@ -567,10 +623,14 @@ const CheckinList = () => {
         setTempEndDate(cellDate);
       }
     }
+    setHasEditedDateInModal(true);
   };
 
-  const openCalendarModal = (initialStep: 'from' | 'to' = 'from') => {
+  const openFilterModal = (initialTab: 'type' | 'date' = 'type', initialStep: 'from' | 'to' = 'from') => {
     const today = new Date();
+    setFilterModalTab(initialTab);
+    setTempUserType(userTypeFilter);
+    setHasEditedDateInModal(dateFilter === 'custom');
     setActiveDateStep(initialStep);
     if (customStartDate) {
       const targetDate = initialStep === 'to' && customEndDate ? customEndDate : customStartDate;
@@ -588,13 +648,14 @@ const CheckinList = () => {
     setShowDatePicker(true);
   };
 
-  const applyCustomDateFilter = () => {
-    if (tempStartDate) {
+  const applyFilterModal = () => {
+    setUserTypeFilter(tempUserType);
+    if ((hasEditedDateInModal || filterModalTab === 'date') && tempStartDate) {
       setCustomStartDate(tempStartDate);
       setCustomEndDate(tempEndDate || tempStartDate);
       setDateFilter('custom');
-      setCurrentPage(1);
     }
+    setCurrentPage(1);
     setShowDatePicker(false);
   };
 
@@ -621,10 +682,12 @@ const CheckinList = () => {
     setTempEndDate(todayStr);
     setCalYear(today.getFullYear());
     setCalMonth(today.getMonth());
+    setHasEditedDateInModal(true);
   };
 
   return (
-    <Container>
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+      <Container>
       {/* --- HEADER --- */}
       <View
         style={{ paddingTop: Platform.OS === 'ios' ? 10 : 20 }}
@@ -669,10 +732,10 @@ const CheckinList = () => {
         </View>
       </View>
 
-      {/* --- DATE FILTER BAR (Today & Yesterday on left, Custom Date on right) --- */}
-      <View className="mb-3 flex-row items-center justify-between">
+      {/* --- DATE FILTER BAR (Today & Yesterday on left, Filter on right) --- */}
+      <View style={styles.dateFilterBar}>
         {/* Left: Quick Date Pills (Today & Yesterday) */}
-        <View className="flex-row items-center">
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {/* TODAY */}
           <TouchableOpacity
             activeOpacity={0.75}
@@ -682,20 +745,21 @@ const CheckinList = () => {
               setCustomEndDate(null);
               setCurrentPage(1);
             }}
-            className={`mr-2.5 flex-row items-center rounded-xl px-4 py-2 border ${
-              dateFilter === 'today'
-                ? 'border-[#F6163C] bg-rose-50 shadow-xs'
-                : 'border-slate-200 bg-white'
-            }`}>
+            style={[
+              styles.datePillBtn,
+              { marginRight: 10 },
+              dateFilter === 'today' ? styles.datePillBtnActive : styles.datePillBtnInactive,
+            ]}>
             <Ionicons
               name="today"
               size={13}
               color={dateFilter === 'today' ? '#F6163C' : '#64748B'}
             />
             <Text
-              className={`ml-1.5 text-xs font-semibold ${
-                dateFilter === 'today' ? 'text-[#F6163C]' : 'text-slate-600'
-              }`}>
+              style={[
+                styles.datePillText,
+                dateFilter === 'today' ? styles.datePillTextActive : styles.datePillTextInactive,
+              ]}>
               Today
             </Text>
           </TouchableOpacity>
@@ -709,67 +773,81 @@ const CheckinList = () => {
               setCustomEndDate(null);
               setCurrentPage(1);
             }}
-            className={`flex-row items-center rounded-xl px-4 py-2 border ${
-              dateFilter === 'yesterday'
-                ? 'border-[#F6163C] bg-rose-50 shadow-xs'
-                : 'border-slate-200 bg-white'
-            }`}>
+            style={[
+              styles.datePillBtn,
+              dateFilter === 'yesterday' ? styles.datePillBtnActive : styles.datePillBtnInactive,
+            ]}>
             <Ionicons
               name="time"
               size={13}
               color={dateFilter === 'yesterday' ? '#F6163C' : '#64748B'}
             />
             <Text
-              className={`ml-1.5 text-xs font-semibold ${
-                dateFilter === 'yesterday' ? 'text-[#F6163C]' : 'text-slate-600'
-              }`}>
+              style={[
+                styles.datePillText,
+                dateFilter === 'yesterday' ? styles.datePillTextActive : styles.datePillTextInactive,
+              ]}>
               Yesterday
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Right: Custom Date Filter Button */}
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={() => openCalendarModal('from')}
-          className={`flex-row items-center rounded-xl px-3 py-2 border ${
-            dateFilter === 'custom'
-              ? 'border-[#F6163C] bg-rose-50 shadow-xs'
-              : 'border-slate-200 bg-white'
-          }`}>
-          <Ionicons
-            name="calendar"
-            size={14}
-            color={dateFilter === 'custom' ? '#F6163C' : '#64748B'}
-          />
-          <Text
-            numberOfLines={1}
-            className={`ml-1.5 text-xs font-semibold ${
-              dateFilter === 'custom'
-                ? 'text-[#F6163C]'
-                : 'text-slate-600'
-            }`}>
-            {dateFilter === 'custom' && customStartDate
-              ? customEndDate && customEndDate !== customStartDate
-                ? `${formatShortDate(customStartDate)} - ${formatShortDate(customEndDate)}`
-                : formatShortDate(customStartDate)
-              : 'Custom Date'}
-          </Text>
-          {dateFilter === 'custom' && (
+        {/* Right: Filter Button (User Type + Custom Date) */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={() => openFilterModal(dateFilter === 'custom' && userTypeFilter === 'all' ? 'date' : 'type', 'from')}
+            style={[
+              styles.filterTriggerBtn,
+              dateFilter === 'custom' || userTypeFilter !== 'all'
+                ? styles.datePillBtnActive
+                : styles.datePillBtnInactive,
+            ]}>
+            <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons
+                name={dateFilter === 'custom' || userTypeFilter !== 'all' ? 'funnel' : 'options-outline'}
+                size={14}
+                color={dateFilter === 'custom' || userTypeFilter !== 'all' ? '#F6163C' : '#64748B'}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.datePillText,
+                  dateFilter === 'custom' || userTypeFilter !== 'all'
+                    ? styles.datePillTextActive
+                    : styles.datePillTextInactive,
+                ]}>
+                Filter
+              </Text>
+              {(dateFilter === 'custom' || userTypeFilter !== 'all') && (
+                <View style={styles.filterCountBadge}>
+                  <Text style={styles.filterCountBadgeText}>
+                    {(dateFilter === 'custom' ? 1 : 0) + (userTypeFilter !== 'all' ? 1 : 0)}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+
+          {(dateFilter === 'custom' || userTypeFilter !== 'all') && (
             <TouchableOpacity
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={(e) => {
-                e.stopPropagation();
-                setDateFilter('today');
-                setCustomStartDate(null);
-                setCustomEndDate(null);
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              onPress={() => {
+                setUserTypeFilter('all');
+                if (dateFilter === 'custom') {
+                  setDateFilter('today');
+                  setCustomStartDate(null);
+                  setCustomEndDate(null);
+                }
                 setCurrentPage(1);
               }}
-              className="ml-1.5 rounded-full bg-rose-100 p-0.5">
-              <Ionicons name="close" size={12} color="#F6163C" />
+              style={styles.filterClearBtn}>
+              <Ionicons name="close" size={14} color="#F6163C" />
             </TouchableOpacity>
           )}
-        </TouchableOpacity>
+        </View>
       </View>
 
       {/* --- ATTRACTIVE SEGMENTED SWITCH FILTER BAR --- */}
@@ -913,33 +991,92 @@ const CheckinList = () => {
       </View>
 
       {/* --- ACTIVE DATE CONTEXT BANNER (Clear visibility for the owner) --- */}
-      <View className="mb-3 flex-row items-center justify-between rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-        <View className="flex-row items-center flex-1 mr-2">
-          <Ionicons
-            name={dateFilter === 'custom' ? 'calendar' : 'time-outline'}
-            size={14}
-            color="#F6163C"
-          />
-          <Text numberOfLines={1} className="ml-1.5 text-[11px] font-medium text-slate-600">
-            Showing check-ins for:{' '}
-            <Text className="font-bold text-slate-900">
-              {dateFilter === 'today'
-                ? `Today (${formatDisplayDate(formatDateToYMD(new Date()))})`
-                : dateFilter === 'yesterday'
-                ? `Yesterday (${formatDisplayDate(formatDateToYMD(new Date(Date.now() - 86400000)))})`
-                : customStartDate && customEndDate && customStartDate !== customEndDate
-                ? `${formatDisplayDate(customStartDate)}  →  ${formatDisplayDate(customEndDate)}`
-                : customStartDate
-                ? formatDisplayDate(customStartDate)
-                : 'Selected Date'}
+      <View className="mb-3 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center flex-1 mr-2">
+            <Ionicons
+              name={dateFilter === 'custom' ? 'calendar' : 'time-outline'}
+              size={14}
+              color="#F6163C"
+            />
+            <Text numberOfLines={1} className="ml-1.5 text-[11px] font-medium text-slate-600 flex-1">
+              Showing:{' '}
+              <Text className="font-bold text-slate-900">
+                {dateFilter === 'today'
+                  ? `Today (${formatDisplayDate(formatDateToYMD(new Date()))})`
+                  : dateFilter === 'yesterday'
+                  ? `Yesterday (${formatDisplayDate(formatDateToYMD(new Date(Date.now() - 86400000)))})`
+                  : customStartDate && customEndDate && customStartDate !== customEndDate
+                  ? `${formatDisplayDate(customStartDate)} → ${formatDisplayDate(customEndDate)}`
+                  : customStartDate
+                  ? formatDisplayDate(customStartDate)
+                  : 'Selected Date'}
+              </Text>
             </Text>
-          </Text>
+          </View>
+          <View className="rounded-md bg-white border border-slate-200 px-2 py-0.5">
+            <Text className="text-[10px] font-bold text-slate-700">
+              {counts[filterType]} check-in{counts[filterType] !== 1 ? 's' : ''}
+            </Text>
+          </View>
         </View>
-        <View className="rounded-md bg-white border border-slate-200 px-2 py-0.5">
-          <Text className="text-[10px] font-bold text-slate-700">
-            {counts[filterType]} check-in{counts[filterType] !== 1 ? 's' : ''}
-          </Text>
-        </View>
+
+        {(userTypeFilter !== 'all' || (dateFilter === 'custom' && customStartDate)) && (
+          <View className="mt-2 flex-row flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70">
+            {dateFilter === 'custom' && customStartDate && (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => openFilterModal('date')}
+                className="flex-row items-center rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1">
+                <Ionicons name="calendar-outline" size={11} color="#F6163C" />
+                <Text className="ml-1 text-[10px] font-bold text-[#F6163C]">
+                  {customEndDate && customEndDate !== customStartDate
+                    ? `${formatShortDate(customStartDate)} - ${formatShortDate(customEndDate)}`
+                    : formatShortDate(customStartDate)}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {userTypeFilter !== 'all' && (
+              <View
+                className={`flex-row items-center rounded-lg border px-2.5 py-1 ${
+                  userTypeFilter === 'trial'
+                    ? 'bg-amber-50 border-amber-200'
+                    : 'bg-indigo-50 border-indigo-200'
+                }`}>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => openFilterModal('type')}
+                  className="flex-row items-center">
+                  <Ionicons
+                    name={userTypeFilter === 'trial' ? 'sparkles' : 'ribbon'}
+                    size={11}
+                    color={userTypeFilter === 'trial' ? '#B45309' : '#4338CA'}
+                  />
+                  <Text
+                    className={`ml-1 text-[10px] font-bold ${
+                      userTypeFilter === 'trial' ? 'text-amber-700' : 'text-indigo-700'
+                    }`}>
+                    {userTypeFilter === 'trial' ? 'Trial Users' : 'Regular Users'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  onPress={() => {
+                    setUserTypeFilter('all');
+                    setCurrentPage(1);
+                  }}
+                  className="ml-1.5">
+                  <Ionicons
+                    name="close-circle"
+                    size={13}
+                    color={userTypeFilter === 'trial' ? '#B45309' : '#4338CA'}
+                  />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
       </View>
 
       {/* --- RECENT CHECK-INS LIST / LOADING STATE --- */}
@@ -975,8 +1112,10 @@ const CheckinList = () => {
               <Text className="mt-1 px-8 text-center text-[13px] leading-5 text-slate-500">
                 {search.length > 0
                   ? 'No check-ins match your search criteria.'
-                  : filterType !== 'all'
-                  ? `No ${filterType === 'local' ? 'Local' : 'Outdoor'} check-ins found for ${
+                  : filterType !== 'all' || userTypeFilter !== 'all'
+                  ? `No ${userTypeFilter === 'trial' ? 'Trial ' : userTypeFilter === 'regular' ? 'Regular ' : ''}${
+                      filterType === 'local' ? 'Local ' : filterType === 'outdoor' ? 'Outdoor ' : ''
+                    }check-ins found for ${
                       dateFilter === 'today'
                         ? 'today'
                         : dateFilter === 'yesterday'
@@ -999,11 +1138,12 @@ const CheckinList = () => {
                         : 'this period'
                     }.`}
               </Text>
-              {(search.length > 0 || filterType !== 'all' || dateFilter !== 'today') && (
+              {(search.length > 0 || filterType !== 'all' || userTypeFilter !== 'all' || dateFilter !== 'today') && (
                 <TouchableOpacity
                   onPress={() => {
                     setSearch('');
                     setFilterType('all');
+                    setUserTypeFilter('all');
                     setDateFilter('today');
                     setCustomStartDate(null);
                     setCustomEndDate(null);
@@ -1103,14 +1243,16 @@ const CheckinList = () => {
       )}
 
       {/* --- MEMBER DETAIL BOTTOM SHEET --- */}
-      <Modal
-        visible={Boolean(selectedMember)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSelectedMember(null)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedMember(null)} />
-          {selectedMember && (
+      {Boolean(selectedMember) && (
+        <Modal
+          visible={true}
+          transparent
+          animationType="slide"
+          presentationStyle="overFullScreen"
+          statusBarTranslucent
+          onRequestClose={() => setSelectedMember(null)}>
+          <View style={styles.modalOverlay}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedMember(null)} />
             <View style={styles.bottomSheet}>
               {/* Drag handle */}
               <View style={styles.dragHandle} />
@@ -1237,325 +1379,549 @@ const CheckinList = () => {
                 </View>
               </View>
             </View>
-          )}
-        </View>
-      </Modal>
-      {/* CUSTOM CALENDAR & DATE RANGE MODAL */}
-      <Modal
-        visible={showDatePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowDatePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowDatePicker(false)} />
-          <View style={styles.bottomSheet}>
-            {/* Drag Handle */}
-            <View style={styles.dragHandle} />
+          </View>
+        </Modal>
+      )}
+    </Container>
 
-            {/* Modal Header */}
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={styles.sheetTitle}>Filter by Date Range</Text>
-                <Text className="text-[11px] text-slate-400 mt-0.5">
-                  Select start and end date to filter check-ins
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(false)}
-                style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
+    {/* FILTER BOTTOM SHEET OVERLAY (Pure StyleSheet for 100% iOS + Android reliability) */}
+    {showDatePicker && (
+      <View style={styles.fullScreenOverlay}>
+        <Pressable style={{ flex: 1 }} onPress={() => setShowDatePicker(false)} />
+        <View
+          style={[
+            styles.bottomSheet,
+            {
+              maxHeight: windowHeight * 0.88,
+              paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 22),
+            },
+          ]}>
+          {/* Drag Handle */}
+          <View style={styles.dragHandle} />
+
+          {/* Modal Header */}
+          <View style={[styles.sheetHeader, { marginBottom: 14 }]}>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={styles.sheetTitle}>Filter Check-ins</Text>
+              <Text style={styles.filterSubTitle}>
+                View Trial vs Regular users or filter by custom date
+              </Text>
             </View>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setShowDatePicker(false)}
+              style={styles.closeBtn}>
+              <Ionicons name="close" size={20} color="#64748B" />
+            </TouchableOpacity>
+          </View>
 
-            {/* Interactive Step-by-Step Selection Header Box */}
-            <View className="mb-3 rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
-              <View className="flex-row items-center justify-between gap-2">
-                {/* 1. FROM DATE TAB */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setActiveDateStep('from')}
-                  style={{
-                    flex: 1,
-                    borderRadius: 12,
-                    padding: 8,
-                    borderWidth: activeDateStep === 'from' ? 2 : 1,
-                    borderColor: activeDateStep === 'from' ? '#F6163C' : '#E2E8F0',
-                    backgroundColor: activeDateStep === 'from' ? '#FFF1F2' : '#FFFFFF',
-                  }}>
-                  <View className="flex-row items-center justify-between">
-                    <Text
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 'bold',
-                        letterSpacing: 0.5,
-                        textTransform: 'uppercase',
-                        color: activeDateStep === 'from' ? '#F6163C' : '#64748B',
-                      }}>
-                      1. From Date
-                    </Text>
-                    {activeDateStep === 'from' ? (
-                      <View className="rounded-full bg-[#F6163C] px-1.5 py-0.5">
-                        <Text className="text-[8px] font-bold text-white">Active</Text>
-                      </View>
-                    ) : tempStartDate ? (
-                      <Ionicons name="checkmark-circle" size={13} color="#10B981" />
-                    ) : null}
-                  </View>
-                  <Text numberOfLines={1} className="mt-1 text-xs font-bold text-slate-900">
-                    {tempStartDate ? formatDisplayDate(tempStartDate) : 'Tap date below'}
+          {/* Modal Segmented Tabs: User Type | Custom Date */}
+          <View style={styles.filterTabsContainer}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setFilterModalTab('type')}
+              style={[
+                styles.filterTabBtn,
+                filterModalTab === 'type' ? styles.filterTabBtnActive : null,
+              ]}>
+              <Ionicons
+                name={filterModalTab === 'type' ? 'people' : 'people-outline'}
+                size={15}
+                color={filterModalTab === 'type' ? '#F6163C' : '#64748B'}
+              />
+              <Text
+                style={[
+                  styles.filterTabText,
+                  filterModalTab === 'type' ? styles.filterTabTextActive : styles.filterTabTextInactive,
+                ]}>
+                User Type
+              </Text>
+              {tempUserType !== 'all' && (
+                <View style={styles.filterTabBadge}>
+                  <Text style={styles.filterTabBadgeText}>
+                    {tempUserType === 'trial' ? 'Trial' : 'Regular'}
                   </Text>
-                </TouchableOpacity>
+                </View>
+              )}
+            </TouchableOpacity>
 
-                {/* ARROW */}
-                <View className="items-center justify-center">
-                  <Ionicons name="arrow-forward" size={16} color="#94A3B8" />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setFilterModalTab('date')}
+              style={[
+                styles.filterTabBtn,
+                filterModalTab === 'date' ? styles.filterTabBtnActive : null,
+              ]}>
+              <Ionicons
+                name={filterModalTab === 'date' ? 'calendar' : 'calendar-outline'}
+                size={15}
+                color={filterModalTab === 'date' ? '#F6163C' : '#64748B'}
+              />
+              <Text
+                style={[
+                  styles.filterTabText,
+                  filterModalTab === 'date' ? styles.filterTabTextActive : styles.filterTabTextInactive,
+                ]}>
+                Custom Date
+              </Text>
+              {(hasEditedDateInModal || dateFilter === 'custom') && tempStartDate && (
+                <View style={styles.filterActiveDot} />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {filterModalTab === 'type' ? (
+            <View style={{ paddingBottom: 6 }}>
+              {/* Visual Breakdown Summary Card for Owner Clarity */}
+              <View style={styles.breakdownCard}>
+                <View style={styles.breakdownHeaderRow}>
+                  <Text style={styles.breakdownTitle}>
+                    Check-in Breakdown (
+                    {dateFilter === 'today'
+                      ? 'Today'
+                      : dateFilter === 'yesterday'
+                      ? 'Yesterday'
+                      : 'Custom'}
+                    )
+                  </Text>
+                  <View style={styles.breakdownTotalPill}>
+                    <Text style={styles.breakdownTotalText}>
+                      {userTypeCounts.all} Total
+                    </Text>
+                  </View>
                 </View>
 
-                {/* 2. TO DATE TAB */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setActiveDateStep('to')}
-                  style={{
-                    flex: 1,
-                    borderRadius: 12,
-                    padding: 8,
-                    borderWidth: activeDateStep === 'to' ? 2 : 1,
-                    borderColor: activeDateStep === 'to' ? '#F6163C' : '#E2E8F0',
-                    backgroundColor: activeDateStep === 'to' ? '#FFF1F2' : '#FFFFFF',
-                  }}>
-                  <View className="flex-row items-center justify-between">
-                    <Text
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 'bold',
-                        letterSpacing: 0.5,
-                        textTransform: 'uppercase',
-                        color: activeDateStep === 'to' ? '#F6163C' : '#64748B',
-                      }}>
-                      2. To Date
+                {/* Split Progress Bar */}
+                <View style={styles.splitProgressTrack}>
+                  {userTypeCounts.all > 0 ? (
+                    <>
+                      {userTypeCounts.trial > 0 && (
+                        <View
+                          style={{ flex: userTypeCounts.trial, backgroundColor: '#F59E0B' }}
+                        />
+                      )}
+                      {userTypeCounts.regular > 0 && (
+                        <View
+                          style={{ flex: userTypeCounts.regular, backgroundColor: '#4F46E5' }}
+                        />
+                      )}
+                    </>
+                  ) : null}
+                </View>
+
+                {/* Trial vs Regular Clear Stat Tiles */}
+                <View style={styles.statTilesRow}>
+                  <View style={[styles.statTile, styles.statTileTrial, { marginRight: 10 }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View style={[styles.statDot, { backgroundColor: '#F59E0B' }]} />
+                      <Text style={[styles.statTileLabel, { color: '#78350F' }]}>Trial</Text>
+                    </View>
+                    <Text style={[styles.statTileValue, { color: '#B45309' }]}>
+                      {userTypeCounts.trial}
                     </Text>
-                    {activeDateStep === 'to' ? (
-                      <View className="rounded-full bg-[#F6163C] px-1.5 py-0.5">
-                        <Text className="text-[8px] font-bold text-white">Active</Text>
-                      </View>
-                    ) : tempEndDate ? (
-                      <Ionicons name="checkmark-circle" size={13} color="#10B981" />
-                    ) : null}
                   </View>
-                  <Text numberOfLines={1} className="mt-1 text-xs font-bold text-slate-900">
-                    {tempEndDate
-                      ? formatDisplayDate(tempEndDate)
-                      : tempStartDate
-                      ? '(Select end date)'
-                      : '—'}
-                  </Text>
-                </TouchableOpacity>
+
+                  <View style={[styles.statTile, styles.statTileRegular]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View style={[styles.statDot, { backgroundColor: '#4F46E5' }]} />
+                      <Text style={[styles.statTileLabel, { color: '#312E81' }]}>Regular</Text>
+                    </View>
+                    <Text style={[styles.statTileValue, { color: '#4338CA' }]}>
+                      {userTypeCounts.regular}
+                    </Text>
+                  </View>
+                </View>
               </View>
 
-              {/* Dynamic Guidance Banner */}
-              <View className="mt-2 flex-row items-center justify-between px-1">
-                <Text className="text-[11px] font-semibold text-slate-700 flex-1 mr-2">
-                  {activeDateStep === 'from'
-                    ? ' Step 1: Select "From Date" on the calendar'
-                    : ' Step 2: Now select "To Date" (End Date)'}
-                </Text>
-                {activeDateStep === 'to' && tempStartDate && !tempEndDate && (
+              <Text style={styles.categorySectionLabel}>Select Category</Text>
+
+              {[
+                {
+                  key: 'all' as const,
+                  title: 'All Users',
+                  subtitle: 'Show both trial & regular members',
+                  count: userTypeCounts.all,
+                  icon: 'layers' as const,
+                  accentColor: '#F6163C',
+                  softBg: '#FFF1F2',
+                  borderColor: '#FECDD3',
+                },
+                {
+                  key: 'trial' as const,
+                  title: 'Trial Users',
+                  subtitle: 'First-time & free trial check-ins',
+                  count: userTypeCounts.trial,
+                  icon: 'sparkles' as const,
+                  accentColor: '#D97706',
+                  softBg: '#FFFBEB',
+                  borderColor: '#FDE68A',
+                },
+                {
+                  key: 'regular' as const,
+                  title: 'Regular Users',
+                  subtitle: 'Active paid membership check-ins',
+                  count: userTypeCounts.regular,
+                  icon: 'ribbon' as const,
+                  accentColor: '#4F46E5',
+                  softBg: '#EEF2FF',
+                  borderColor: '#C7D2FE',
+                },
+              ].map((option) => {
+                const isSelected = tempUserType === option.key;
+                return (
                   <TouchableOpacity
-                    onPress={() => setTempEndDate(tempStartDate)}
-                    className="rounded-md bg-rose-100 px-2 py-0.5 border border-rose-200 active:bg-rose-200">
-                    <Text className="text-[10px] font-bold text-[#F6163C]">Same Day</Text>
+                    key={option.key}
+                    activeOpacity={0.8}
+                    onPress={() => setTempUserType(option.key)}
+                    style={[
+                      styles.categoryOptionCard,
+                      {
+                        borderColor: isSelected ? option.accentColor : '#E2E8F0',
+                        backgroundColor: isSelected ? option.softBg : '#FFFFFF',
+                        borderWidth: isSelected ? 1.5 : 1,
+                      },
+                    ]}>
+                    <View style={styles.categoryOptionLeft}>
+                      <View
+                        style={[
+                          styles.categoryIconBox,
+                          {
+                            backgroundColor: isSelected ? '#FFFFFF' : option.softBg,
+                            borderColor: option.borderColor,
+                          },
+                        ]}>
+                        <Ionicons name={option.icon} size={18} color={option.accentColor} />
+                      </View>
+                      <View style={{ marginLeft: 12, flex: 1 }}>
+                        <Text style={styles.categoryOptionTitle}>{option.title}</Text>
+                        <Text style={styles.categoryOptionSub}>{option.subtitle}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.categoryOptionRight}>
+                      <View
+                        style={[
+                          styles.categoryCountPill,
+                          { backgroundColor: isSelected ? option.accentColor : '#F1F5F9' },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.categoryCountText,
+                            { color: isSelected ? '#FFFFFF' : '#334155' },
+                          ]}>
+                          {option.count}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={20}
+                        color={isSelected ? option.accentColor : '#CBD5E1'}
+                      />
+                    </View>
                   </TouchableOpacity>
-                )}
-              </View>
+                );
+              })}
             </View>
-
-            {/* Quick Presets */}
-            <View className="flex-row items-center justify-between mb-3 gap-1.5">
-              <TouchableOpacity
-                onPress={() => selectQuickRange('last7')}
-                className="flex-1 py-1.5 rounded-lg border border-slate-200 bg-slate-50 items-center active:bg-slate-100">
-                <Text className="text-[11px] font-semibold text-slate-700">Last 7D</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => selectQuickRange('last14')}
-                className="flex-1 py-1.5 rounded-lg border border-slate-200 bg-slate-50 items-center active:bg-slate-100">
-                <Text className="text-[11px] font-semibold text-slate-700">Last 14D</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => selectQuickRange('last30')}
-                className="flex-1 py-1.5 rounded-lg border border-slate-200 bg-slate-50 items-center active:bg-slate-100">
-                <Text className="text-[11px] font-semibold text-slate-700">Last 30D</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => selectQuickRange('thisMonth')}
-                className="flex-1 py-1.5 rounded-lg border border-slate-200 bg-slate-50 items-center active:bg-slate-100">
-                <Text className="text-[11px] font-semibold text-slate-700">This Month</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Inline Custom Calendar Card */}
-            <View className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 mb-3">
-              {/* Month Navigator Header */}
-              <View className="flex-row items-center justify-between mb-2 px-1">
-                <TouchableOpacity
-                  onPress={handlePrevCalMonth}
-                  className="h-8 w-8 items-center justify-center rounded-lg bg-white border border-slate-200 active:bg-slate-50">
-                  <Ionicons name="chevron-back" size={16} color="#1E293B" />
-                </TouchableOpacity>
-
-                <Text className="font-bold text-sm text-slate-900">
-                  {MONTH_NAMES[calMonth]} {calYear}
-                </Text>
-
-                <TouchableOpacity
-                  onPress={handleNextCalMonth}
-                  disabled={isCurrentOrFutureMonth}
-                  style={{ opacity: isCurrentOrFutureMonth ? 0.35 : 1 }}
-                  className="h-8 w-8 items-center justify-center rounded-lg bg-white border border-slate-200 active:bg-slate-50">
-                  <Ionicons name="chevron-forward" size={16} color="#1E293B" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Weekday Names */}
-              <View className="flex-row justify-around mb-1">
-                {WEEK_DAYS.map((wd, i) => (
-                  <View key={i} style={{ width: 36, alignItems: 'center' }}>
-                    <Text
-                      style={{ color: i === 0 ? '#F6163C' : '#94A3B8' }}
-                      className="font-semibold text-[11px]">
-                      {wd}
+          ) : (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              style={{ maxHeight: windowHeight * 0.56 }}
+              contentContainerStyle={{ paddingBottom: 6 }}>
+              {/* Interactive Step-by-Step Selection Header Box */}
+              <View style={styles.stepBox}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  {/* 1. FROM DATE TAB */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setActiveDateStep('from')}
+                    style={{
+                      flex: 1,
+                      borderRadius: 12,
+                      padding: 8,
+                      borderWidth: activeDateStep === 'from' ? 2 : 1,
+                      borderColor: activeDateStep === 'from' ? '#F6163C' : '#E2E8F0',
+                      backgroundColor: activeDateStep === 'from' ? '#FFF1F2' : '#FFFFFF',
+                    }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 'bold',
+                          letterSpacing: 0.5,
+                          textTransform: 'uppercase',
+                          color: activeDateStep === 'from' ? '#F6163C' : '#64748B',
+                        }}>
+                        1. From Date
+                      </Text>
+                      {activeDateStep === 'from' ? (
+                        <View style={styles.activeStepBadge}>
+                          <Text style={styles.activeStepBadgeText}>Active</Text>
+                        </View>
+                      ) : tempStartDate ? (
+                        <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                      ) : null}
+                    </View>
+                    <Text numberOfLines={1} style={styles.stepDateText}>
+                      {tempStartDate ? formatDisplayDate(tempStartDate) : 'Tap date below'}
                     </Text>
+                  </TouchableOpacity>
+
+                  {/* ARROW */}
+                  <View style={{ alignItems: 'center', justifyContent: 'center', marginHorizontal: 6 }}>
+                    <Ionicons name="arrow-forward" size={16} color="#94A3B8" />
                   </View>
+
+                  {/* 2. TO DATE TAB */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setActiveDateStep('to')}
+                    style={{
+                      flex: 1,
+                      borderRadius: 12,
+                      padding: 8,
+                      borderWidth: activeDateStep === 'to' ? 2 : 1,
+                      borderColor: activeDateStep === 'to' ? '#F6163C' : '#E2E8F0',
+                      backgroundColor: activeDateStep === 'to' ? '#FFF1F2' : '#FFFFFF',
+                    }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 'bold',
+                          letterSpacing: 0.5,
+                          textTransform: 'uppercase',
+                          color: activeDateStep === 'to' ? '#F6163C' : '#64748B',
+                        }}>
+                        2. To Date
+                      </Text>
+                      {activeDateStep === 'to' ? (
+                        <View style={styles.activeStepBadge}>
+                          <Text style={styles.activeStepBadgeText}>Active</Text>
+                        </View>
+                      ) : tempEndDate ? (
+                        <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                      ) : null}
+                    </View>
+                    <Text numberOfLines={1} style={styles.stepDateText}>
+                      {tempEndDate
+                        ? formatDisplayDate(tempEndDate)
+                        : tempStartDate
+                        ? '(Select end date)'
+                        : '—'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Dynamic Guidance Banner */}
+                <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155', flex: 1, marginRight: 8 }}>
+                    {activeDateStep === 'from'
+                      ? ' Step 1: Select "From Date" on the calendar'
+                      : ' Step 2: Now select "To Date" (End Date)'}
+                  </Text>
+                  {activeDateStep === 'to' && tempStartDate && !tempEndDate && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setTempEndDate(tempStartDate);
+                        setHasEditedDateInModal(true);
+                      }}
+                      style={styles.sameDayBtn}>
+                      <Text style={styles.sameDayBtnText}>Same Day</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+
+              {/* Quick Presets */}
+              <View style={styles.quickPresetsRow}>
+                {[
+                  { key: 'last7' as const, label: 'Last 7D' },
+                  { key: 'last14' as const, label: 'Last 14D' },
+                  { key: 'last30' as const, label: 'Last 30D' },
+                  { key: 'thisMonth' as const, label: 'This Month' },
+                ].map((preset, idx) => (
+                  <TouchableOpacity
+                    key={preset.key}
+                    onPress={() => selectQuickRange(preset.key)}
+                    style={[styles.presetBtn, idx < 3 ? { marginRight: 6 } : null]}>
+                    <Text style={styles.presetBtnText}>{preset.label}</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
 
-              {/* Day Grid */}
-              <View className="flex-row flex-wrap justify-around">
-                {calendarDays.map((day, idx) => {
-                  if (day === null) {
-                    return <View key={`empty-${idx}`} style={{ width: 36, height: 34, marginVertical: 2 }} />;
-                  }
+              {/* Inline Custom Calendar Card */}
+              <View style={styles.calendarCard}>
+                {/* Month Navigator Header */}
+                <View style={styles.calendarHeader}>
+                  <TouchableOpacity onPress={handlePrevCalMonth} style={styles.calNavBtn}>
+                    <Ionicons name="chevron-back" size={16} color="#1E293B" />
+                  </TouchableOpacity>
 
-                  const mStr = String(calMonth + 1).padStart(2, '0');
-                  const dStr = String(day).padStart(2, '0');
-                  const cellDate = `${calYear}-${mStr}-${dStr}`;
+                  <Text style={styles.calMonthTitle}>
+                    {MONTH_NAMES[calMonth]} {calYear}
+                  </Text>
 
-                  const todayStr = formatDateToYMD(new Date());
-                  const isFuture = cellDate > todayStr;
-                  const isStart = cellDate === tempStartDate;
-                  const isEnd = cellDate === tempEndDate;
-                  const inRange =
-                    Boolean(tempStartDate && tempEndDate && cellDate > tempStartDate && cellDate < tempEndDate);
-                  const isSelected = isStart || isEnd;
-                  const isToday = cellDate === todayStr;
-                  const isBeforeStartInToMode = Boolean(
-                    activeDateStep === 'to' && tempStartDate && cellDate < tempStartDate
-                  );
+                  <TouchableOpacity
+                    onPress={handleNextCalMonth}
+                    disabled={isCurrentOrFutureMonth}
+                    style={[styles.calNavBtn, { opacity: isCurrentOrFutureMonth ? 0.35 : 1 }]}>
+                    <Ionicons name="chevron-forward" size={16} color="#1E293B" />
+                  </TouchableOpacity>
+                </View>
 
-                  return (
-                    <TouchableOpacity
-                      key={`d-${day}`}
-                      disabled={isFuture}
-                      activeOpacity={isFuture ? 1 : 0.7}
-                      onPress={() => !isFuture && handleSelectDay(day)}
-                      style={{
-                        width: 36,
-                        height: 34,
-                        borderRadius: isSelected ? 17 : inRange ? 6 : 17,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginVertical: 2,
-                        backgroundColor: isSelected
-                          ? '#F6163C'
-                          : inRange
-                          ? '#FFE4E6'
-                          : isToday
-                          ? '#F1F5F9'
-                          : 'transparent',
-                        borderWidth: isToday && !isSelected ? 1 : 0,
-                        borderColor: '#CBD5E1',
-                        opacity: isFuture ? 0.3 : isBeforeStartInToMode ? 0.45 : 1,
-                      }}>
+                {/* Weekday Names */}
+                <View style={styles.weekdaysRow}>
+                  {WEEK_DAYS.map((wd, i) => (
+                    <View key={i} style={{ width: 36, alignItems: 'center' }}>
                       <Text
                         style={{
-                          color: isSelected
-                            ? '#FFFFFF'
-                            : inRange
-                            ? '#BE123C'
-                            : isFuture
-                            ? '#94A3B8'
-                            : '#1E293B',
-                          fontWeight: isSelected || inRange ? '700' : '500',
-                        }}
-                        className="text-xs">
-                        {day}
+                          color: i === 0 ? '#F6163C' : '#94A3B8',
+                          fontWeight: '600',
+                          fontSize: 11,
+                        }}>
+                        {wd}
                       </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* Selected Date Range Pill */}
-              <View className="mt-2.5 flex-row items-center justify-between rounded-xl bg-rose-50/70 border border-rose-200/60 px-3 py-2">
-                <View className="flex-row items-center flex-1 pr-2">
-                  <Ionicons name="calendar" size={14} color="#F6163C" />
-                  <Text
-                    numberOfLines={1}
-                    className="font-bold text-xs text-rose-950 ml-2">
-                    {tempStartDate && tempEndDate && tempStartDate !== tempEndDate
-                      ? `${formatDisplayDate(tempStartDate)}  →  ${formatDisplayDate(tempEndDate)}`
-                      : tempStartDate
-                      ? formatDisplayDate(tempStartDate)
-                      : 'Please select a date'}
-                  </Text>
+                    </View>
+                  ))}
                 </View>
-                <View className="bg-white px-2 py-0.5 rounded-md border border-rose-200">
-                  <Text className="font-bold text-[10px] text-[#F6163C]">
-                    {tempStartDate && tempEndDate && tempStartDate !== tempEndDate
-                      ? 'Range'
-                      : tempStartDate
-                      ? 'Single Day'
-                      : 'Select'}
-                  </Text>
+
+                {/* Day Grid */}
+                <View style={styles.daysGrid}>
+                  {calendarDays.map((day, idx) => {
+                    if (day === null) {
+                      return <View key={`empty-${idx}`} style={{ width: 36, height: 34, marginVertical: 2 }} />;
+                    }
+
+                    const mStr = String(calMonth + 1).padStart(2, '0');
+                    const dStr = String(day).padStart(2, '0');
+                    const cellDate = `${calYear}-${mStr}-${dStr}`;
+
+                    const todayStr = formatDateToYMD(new Date());
+                    const isFuture = cellDate > todayStr;
+                    const isStart = cellDate === tempStartDate;
+                    const isEnd = cellDate === tempEndDate;
+                    const inRange = Boolean(
+                      tempStartDate && tempEndDate && cellDate > tempStartDate && cellDate < tempEndDate
+                    );
+                    const isSelected = isStart || isEnd;
+                    const isToday = cellDate === todayStr;
+                    const isBeforeStartInToMode = Boolean(
+                      activeDateStep === 'to' && tempStartDate && cellDate < tempStartDate
+                    );
+
+                    return (
+                      <TouchableOpacity
+                        key={`d-${day}`}
+                        disabled={isFuture}
+                        activeOpacity={isFuture ? 1 : 0.7}
+                        onPress={() => !isFuture && handleSelectDay(day)}
+                        style={{
+                          width: 36,
+                          height: 34,
+                          borderRadius: isSelected ? 17 : inRange ? 6 : 17,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginVertical: 2,
+                          backgroundColor: isSelected
+                            ? '#F6163C'
+                            : inRange
+                            ? '#FFE4E6'
+                            : isToday
+                            ? '#F1F5F9'
+                            : 'transparent',
+                          borderWidth: isToday && !isSelected ? 1 : 0,
+                          borderColor: '#CBD5E1',
+                          opacity: isFuture ? 0.3 : isBeforeStartInToMode ? 0.45 : 1,
+                        }}>
+                        <Text
+                          style={{
+                            color: isSelected
+                              ? '#FFFFFF'
+                              : inRange
+                              ? '#BE123C'
+                              : isFuture
+                              ? '#94A3B8'
+                              : '#1E293B',
+                            fontWeight: isSelected || inRange ? '700' : '500',
+                            fontSize: 12,
+                          }}>
+                          {day}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Selected Date Range Pill */}
+                <View style={styles.selectedRangePill}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                    <Ionicons name="calendar" size={14} color="#F6163C" />
+                    <Text numberOfLines={1} style={styles.selectedRangeText}>
+                      {tempStartDate && tempEndDate && tempStartDate !== tempEndDate
+                        ? `${formatDisplayDate(tempStartDate)}  →  ${formatDisplayDate(tempEndDate)}`
+                        : tempStartDate
+                        ? formatDisplayDate(tempStartDate)
+                        : 'Please select a date'}
+                    </Text>
+                  </View>
+                  <View style={styles.rangeTagBox}>
+                    <Text style={styles.rangeTagText}>
+                      {tempStartDate && tempEndDate && tempStartDate !== tempEndDate
+                        ? 'Range'
+                        : tempStartDate
+                        ? 'Single Day'
+                        : 'Select'}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            </ScrollView>
+          )}
 
-            {/* Bottom Actions */}
-            <View className="flex-row items-center gap-2">
-              <TouchableOpacity
-                onPress={() => {
-                  setTempStartDate(null);
-                  setTempEndDate(null);
-                  setDateFilter('today');
-                  setCustomStartDate(null);
-                  setCustomEndDate(null);
-                  setCurrentPage(1);
-                  setShowDatePicker(false);
-                }}
-                className="flex-1 py-3.5 rounded-xl border border-slate-200 items-center">
-                <Text className="font-semibold text-xs text-slate-600">Reset to Today</Text>
-              </TouchableOpacity>
+          {/* Bottom Actions */}
+          <View style={styles.sheetActionsRow}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                setTempUserType('all');
+                setUserTypeFilter('all');
+                setTempStartDate(null);
+                setTempEndDate(null);
+                setHasEditedDateInModal(false);
+                setDateFilter('today');
+                setCustomStartDate(null);
+                setCustomEndDate(null);
+                setCurrentPage(1);
+                setShowDatePicker(false);
+              }}
+              style={[styles.resetSheetBtn, { marginRight: 8 }]}>
+              <Text style={styles.resetSheetBtnText}>Reset All</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={applyCustomDateFilter}
-                disabled={!tempStartDate}
-                style={{ opacity: tempStartDate ? 1 : 0.5 }}
-                className="flex-1 py-3.5 rounded-xl bg-[#F6163C] items-center">
-                <Text className="font-bold text-xs text-white">
-                  {tempStartDate && tempEndDate && tempStartDate !== tempEndDate
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={applyFilterModal}
+              disabled={filterModalTab === 'date' && !tempStartDate}
+              style={[
+                styles.applySheetBtn,
+                { opacity: filterModalTab === 'date' && !tempStartDate ? 0.5 : 1 },
+              ]}>
+              <Text style={styles.applySheetBtnText}>
+                {(hasEditedDateInModal || filterModalTab === 'date') && tempStartDate
+                  ? tempEndDate && tempEndDate !== tempStartDate
                     ? `Apply (${formatShortDate(tempStartDate)} - ${formatShortDate(tempEndDate)})`
-                    : tempStartDate
-                    ? `Apply (${formatShortDate(tempStartDate)})`
-                    : 'Apply Filter'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                    : `Apply (${formatShortDate(tempStartDate)})`
+                  : tempUserType !== 'all'
+                  ? `Apply (${tempUserType === 'trial' ? 'Trial' : 'Regular'})`
+                  : 'Apply Filter'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
-      </Modal>
-
-    </Container>
+      </View>
+    )}
+    </View>
   );
 };
 
@@ -1564,6 +1930,447 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.4)',
     justifyContent: 'flex-end',
+  },
+  fullScreenOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+    zIndex: 9999,
+    elevation: 999,
+  },
+  dateFilterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    zIndex: 30,
+  },
+  datePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 36,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+  },
+  filterTriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 36,
+    minWidth: 78,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+  },
+  filterCountBadge: {
+    marginLeft: 6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#F6163C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterCountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  datePillBtnActive: {
+    borderColor: '#F6163C',
+    backgroundColor: '#FFF1F2',
+  },
+  datePillBtnInactive: {
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  datePillText: {
+    marginLeft: 6,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  datePillTextActive: {
+    color: '#F6163C',
+  },
+  datePillTextInactive: {
+    color: '#475569',
+  },
+  filterClearBtn: {
+    marginLeft: 6,
+    height: 32,
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    backgroundColor: '#FFF1F2',
+  },
+  filterSubTitle: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  filterTabsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  filterTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  filterTabBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  filterTabText: {
+    marginLeft: 6,
+    fontSize: 12,
+  },
+  filterTabTextActive: {
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  filterTabTextInactive: {
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  filterTabBadge: {
+    marginLeft: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFF1F2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  filterTabBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#F6163C',
+  },
+  filterActiveDot: {
+    marginLeft: 6,
+    height: 7,
+    width: 7,
+    borderRadius: 4,
+    backgroundColor: '#F6163C',
+  },
+  breakdownCard: {
+    marginBottom: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    padding: 14,
+  },
+  breakdownHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  breakdownTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  breakdownTotalPill: {
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  breakdownTotalText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  splitProgressTrack: {
+    height: 10,
+    width: '100%',
+    flexDirection: 'row',
+    overflow: 'hidden',
+    borderRadius: 999,
+    backgroundColor: '#E2E8F0',
+    marginBottom: 12,
+  },
+  statTilesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statTile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  statTileTrial: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  statTileRegular: {
+    backgroundColor: '#EEF2FF',
+    borderColor: '#C7D2FE',
+  },
+  statDot: {
+    height: 10,
+    width: 10,
+    borderRadius: 5,
+    marginRight: 8,
+  },
+  statTileLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  statTileValue: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  categorySectionLabel: {
+    marginBottom: 8,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: '#94A3B8',
+  },
+  categoryOptionCard: {
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    padding: 12,
+  },
+  categoryOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  categoryIconBox: {
+    height: 40,
+    width: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  categoryOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  categoryOptionSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  categoryOptionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  categoryCountPill: {
+    minWidth: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginRight: 10,
+  },
+  categoryCountText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  stepBox: {
+    marginBottom: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    padding: 10,
+  },
+  activeStepBadge: {
+    borderRadius: 999,
+    backgroundColor: '#F6163C',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  activeStepBadgeText: {
+    fontSize: 8,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  stepDateText: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  sameDayBtn: {
+    borderRadius: 6,
+    backgroundColor: '#FFE4E6',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  sameDayBtnText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#F6163C',
+  },
+  quickPresetsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  presetBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+  },
+  presetBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  calendarCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    marginBottom: 10,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  calNavBtn: {
+    height: 32,
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  calMonthTitle: {
+    fontWeight: '700',
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  weekdaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 4,
+  },
+  daysGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-around',
+  },
+  selectedRangePill: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    backgroundColor: '#FFF1F2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  selectedRangeText: {
+    fontWeight: '700',
+    fontSize: 12,
+    color: '#4C0519',
+    marginLeft: 8,
+  },
+  rangeTagBox: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  rangeTagText: {
+    fontWeight: '700',
+    fontSize: 10,
+    color: '#F6163C',
+  },
+  sheetActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 10,
+  },
+  resetSheetBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+  },
+  resetSheetBtnText: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: '#475569',
+  },
+  applySheetBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#F6163C',
+    alignItems: 'center',
+  },
+  applySheetBtnText: {
+    fontWeight: '700',
+    fontSize: 12,
+    color: '#FFFFFF',
   },
   centerModalOverlay: {
     flex: 1,

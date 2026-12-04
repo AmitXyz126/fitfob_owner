@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, DimensionValue } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, DimensionValue, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Container } from '@/components/Container';
@@ -52,6 +53,7 @@ const createParticles = (): GymParticle[] => {
 
 export default function VerificationStatusScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
   const { profileStatus } = useUserDetail();
   const { data: myOwnerData, refetch: refetchOwner } = useClubOwnerMe();
@@ -325,7 +327,9 @@ export default function VerificationStatusScreen() {
       </View>
 
       {/* Done Button */}
-      <View className="absolute bottom-6 left-4 right-4 bg-white py-2">
+      <View
+        style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+        className="absolute left-4 right-4 bg-white py-2">
         <TouchableOpacity
           onPress={() => router.back()}
           activeOpacity={0.8}
