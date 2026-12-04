@@ -25,5 +25,16 @@ export const storageAPI = {
     } catch (e) {
       console.error("Storage Error (Remove):", e);
     }
+  },
+
+   clear: async () => {
+    try {
+      await AsyncStorage.clear();
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.clear();
+      }
+    } catch (e) {
+      console.error("Storage Error (Clear):", e);
+    }
   }
 };

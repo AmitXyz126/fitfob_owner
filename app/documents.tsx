@@ -26,6 +26,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import Toast from 'react-native-toast-message';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 export interface DocumentItem {
   id: string;
@@ -123,7 +124,7 @@ export default function DocumentsScreen() {
           !rawUrl.startsWith('content://') &&
           !rawUrl.startsWith('data:')
         ) {
-          const apiBase = process.env.EXPO_PUBLIC_API_URL || '';
+          const apiBase = getApiBaseUrl();
           rawUrl = `${apiBase.replace(/\/+$/, '')}/${rawUrl.replace(/^\/+/, '')}`;
         }
 

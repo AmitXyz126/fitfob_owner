@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GymLoader from '@/components/GymLoader';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import {
   analyzeGymImage,
   GYM_AREA_CATEGORIES,
@@ -85,7 +86,7 @@ const normalizePhotoUrl = (item: any): string => {
       !clean.startsWith('content://') &&
       !clean.startsWith('data:')
     ) {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://backend.fitfob.com';
+      const apiBase = getApiBaseUrl();
       return `${apiBase.replace(/\/+$/, '')}/${clean.replace(/^\/+/, '')}`;
     }
     return clean;
@@ -440,7 +441,7 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
         !realUrl.startsWith('content://') &&
         !realUrl.startsWith('data:')
       ) {
-        const apiBase = process.env.EXPO_PUBLIC_API_URL || '';
+        const apiBase = getApiBaseUrl();
         realUrl = `${apiBase.replace(/\/+$/, '')}/${realUrl.replace(/^\/+/, '')}`;
       }
 

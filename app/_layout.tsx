@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/utility/queryClient';
 import { SplashScreen, Stack, ErrorBoundaryProps } from 'expo-router';
 import Toast, { BaseToast, ErrorToast, InfoToast, ToastConfig } from 'react-native-toast-message';
 import '../global.css';
@@ -8,23 +9,11 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useEnvStore } from '@/store/useEnvStore';
 import {
   registerDeviceTokenWithBackend,
   setupNotificationListeners,
 } from '@/services/notificationService';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      gcTime: 10 * 60 * 1000,
-      refetchOnWindowFocus: false, // Prevents duplicate requests on window/app focus
-      refetchOnReconnect: false,
-      refetchOnMount: false,
-      retry: 1,
-    },
-  },
-});
 
 // Keep the splash screen visible while loading fonts and assets to avoid white screen flash
 SplashScreen.preventAutoHideAsync().catch(() => { });
@@ -92,6 +81,12 @@ export default function Layout() {
   });
 
   const user = useAuthStore((state) => state.user);
+  const isEnvInitialized = useEnvStore((state) => state.isEnvInitialized);
+  const initializeEnv = useEnvStore((state) => state.initializeEnv);
+
+  useEffect(() => {
+    initializeEnv();
+  }, [initializeEnv]);
 
   useEffect(() => {
     if (loaded) {
@@ -127,7 +122,7 @@ export default function Layout() {
     }
   }, [user?.token, user?.jwt]);
 
-  if (!loaded) return null;
+  if (!loaded || !isEnvInitialized) return null;
 
   return (
     <SafeAreaProvider>

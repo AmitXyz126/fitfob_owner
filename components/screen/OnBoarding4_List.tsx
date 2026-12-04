@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
@@ -89,7 +90,7 @@ export default function OnBoarding4_List({ onAddMore, onNext }: Props) {
       !rawUrl.startsWith('content://') &&
       !rawUrl.startsWith('data:')
     ) {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL || '';
+      const apiBase = getApiBaseUrl();
       rawUrl = `${apiBase.replace(/\/+$/, '')}/${rawUrl.replace(/^\/+/, '')}`;
     }
     return rawUrl;

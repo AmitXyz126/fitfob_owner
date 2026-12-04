@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, UseQueryOptions } from '@tanstac
 import { router } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type UseClubOwnerMeOptions = Omit<UseQueryOptions<any, Error>, 'queryKey' | 'queryFn'>;
@@ -342,7 +343,7 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
         !rawUrl.startsWith('content://') &&
         !rawUrl.startsWith('data:')
       ) {
-        const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://backend.fitfob.com';
+        const apiBase = getApiBaseUrl();
         rawUrl = `${apiBase.replace(/\/+$/, '')}/${rawUrl.replace(/^\/+/, '')}`;
       }
 

@@ -22,6 +22,7 @@ import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 import {
   analyzeGymImage,
@@ -175,7 +176,7 @@ const ClubPhotosScreen = () => {
         !clean.startsWith('content://') &&
         !clean.startsWith('data:')
       ) {
-        const apiBase = process.env.EXPO_PUBLIC_API_URL || 'https://backend.fitfob.com';
+        const apiBase = getApiBaseUrl();
         return `${apiBase.replace(/\/+$/, '')}/${clean.replace(/^\/+/, '')}`;
       }
       return clean;

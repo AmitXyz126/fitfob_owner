@@ -1,12 +1,18 @@
 import { isAxiosError, create } from 'axios';
 import { ENDPOINTS } from './endpoint';
 import apiInstance, { attachApiLogging } from './apiInstance';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 const api = create({
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
+});
+
+api.interceptors.request.use((config) => {
+  config.baseURL = getApiBaseUrl();
+  return config;
 });
 
 attachApiLogging(api, 'AUTH API');
@@ -70,7 +76,6 @@ export const verifyOtpApi = async (payload: any) => {
 // 4. Login
 export const loginUserApi = async (payload: any) => {
   try {
-    // console.log('📡 Login Payload:', payload);
     const response = await api.post(ENDPOINTS.LOGIN, payload);
     return response.data;
   } catch (error: any) {

@@ -1,5 +1,6 @@
 import { AxiosInstance, create } from 'axios';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 export const attachApiLogging = (instance: AxiosInstance, tag: string = 'API') => {
   if ((instance as any).__loggingAttached) {
@@ -92,6 +93,7 @@ if (!(apiInstance as any).__authAttached) {
   (apiInstance as any).__authAttached = true;
   apiInstance.interceptors.request.use(
     async (config) => {
+      config.baseURL = getApiBaseUrl();
       const user = useAuthStore.getState().user;
       const token = user?.token || user?.jwt;
 

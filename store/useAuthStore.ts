@@ -1,13 +1,18 @@
 import { storageAPI } from '@/utility/storage';
+import { queryClient } from '@/utility/queryClient';
+import { useCheckinStore } from '@/store/useCheckinStore';
+import { useMembershipPlanStore } from '@/store/useMembershipPlanStore';
+import { useMemberStore } from '@/store/useMemberStore';
+import { useEnvStore } from '@/store/useEnvStore';
 import { create } from 'zustand';
 
- interface User {
+interface User {
   id: number;
   username: string;
   email: string;
   token: string;
   role?: any;
-  verification_status?:string
+  verification_status?: string;
   [key: string]: any;
 }
 
@@ -20,13 +25,7 @@ interface AuthStore {
 
 const STORAGE_KEY = 'authUser';
 
-// Keep user-filled club profile, onboarding data, photos, and documents intact across logout and login.
-// Only session tokens are removed on logout.
-const clearUserDrafts = async () => {
-  // Deliberately no-op: Preserve user data so it persists across logout/login
-};
-
-export const useAuthStore = create<AuthStore>((set, get) => ({
+export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
 
   setUser: async (user, rememberMe = false) => {
@@ -48,7 +47,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   logOut: async () => {
     try {
-      // Unregister push notification device token from backend
+      // 1. Unregister push notification device token from backend while auth token is still valid
       try {
         const { unregisterDeviceTokenWithBackend } = await import('@/services/notificationService');
         await unregisterDeviceTokenWithBackend();
@@ -56,10 +55,43 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         console.warn('⚠️ Could not unregister push token on logout:', tokenErr);
       }
 
+      // 2. Sign out from social auth providers (Google / Facebook) if active
+      try {
+        const { googleAuthService } = await import('@/services/googleAuth');
+        await googleAuthService.signOut();
+      } catch (googleErr) {
+        console.warn('⚠️ Google sign-out warning:', googleErr);
+      }
+
+      try {
+        const { facebookAuthService } = await import('@/services/facebookAuth');
+        await facebookAuthService.signOut();
+      } catch (fbErr) {
+        console.warn('⚠️ Facebook sign-out warning:', fbErr);
+      }
+
+      // 3. Clear React Query cache
+      queryClient.clear();
+
+      // 4. Reset all Zustand stores
+      useCheckinStore.getState().resetCheckins();
+      useMembershipPlanStore.getState().reset();
+      useMemberStore.getState().reset();
+      useEnvStore.getState().resetEnv();
+
+      // 5. Clear all persisted AsyncStorage & localStorage data
+      await storageAPI.clear();
+
+      // 6. Clear auth user in memory
       set({ user: null });
-      await storageAPI.removeItem(STORAGE_KEY);
     } catch (error) {
       console.error('Logout failed', error);
+      queryClient.clear();
+      useCheckinStore.getState().resetCheckins();
+      useMembershipPlanStore.getState().reset();
+      useMemberStore.getState().reset();
+      useEnvStore.getState().resetEnv();
+      await storageAPI.clear().catch(() => {});
       set({ user: null });
     }
   },
@@ -81,7 +113,6 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     } catch (error) {
       console.error('Auth initialization failed:', error);
       await storageAPI.removeItem(STORAGE_KEY);
-      await clearUserDrafts();
       set({ user: null });
     }
   },
