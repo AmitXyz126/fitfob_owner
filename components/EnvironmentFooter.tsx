@@ -184,9 +184,6 @@ export const EnvironmentFooter: React.FC<EnvironmentFooterProps> = ({
       } else {
         // Restore count to active environment's count; open picker modal if >= 4
         syncTapCountToActiveEnv();
-        // if (finalCount >= 4) {
-        //   setModalVisible(true);
-        // }
       }
     }, 900);
   };
@@ -227,13 +224,6 @@ export const EnvironmentFooter: React.FC<EnvironmentFooterProps> = ({
             Developed &amp; Designed in India 🇮🇳
           </Text>
 
-          {/* {isTapping && tapCount >= 2 && (
-            <View className="mt-2 rounded-full bg-slate-100 px-3 py-1">
-              <Text className="font-semibold text-[10px] text-slate-600">
-                Taps: {tapCount} • 5: Dev | 7: Test | &gt;7: Prod
-              </Text>
-            </View>
-          )} */}
         </Pressable>
       </View>
 

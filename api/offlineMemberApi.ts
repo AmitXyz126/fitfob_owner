@@ -7,7 +7,15 @@ export interface CreateOfflineMemberPayload {
   planId: string; // e.g. "monthly" | "three_months" | "six_months" | "twelve_months"
   startDate: string; // YYYY-MM-DD, e.g. "2026-11-10"
   endDate: string; // YYYY-MM-DD, e.g. "2026-12-10"
-  channel: 'both' | 'whatsapp' | 'sms' | string;
+  invitedEmail: string;
+  channel: 'both' | 'whatsapp' | 'sms' | 'email' | string;
+}
+
+export interface OfflineMemberInviteResult {
+  smsSent: boolean;
+  whatsappSent: boolean;
+  emailSent: boolean;
+  errors: any[];
 }
 
 export interface OfflineMemberItem {
@@ -16,6 +24,10 @@ export interface OfflineMemberItem {
   name: string;
   phoneNumber?: string;
   phone?: string;
+  email?: string;
+  invitedEmail?: string;
+  inviteHash?: string;
+  inviteLink?: string;
   planName?: string;
   planId?: string;
   plan?: string;
@@ -31,12 +43,14 @@ export interface OfflineMemberItem {
   channel?: string;
   status?: string;
   createdAt?: string;
+  inviteResult?: OfflineMemberInviteResult;
   [key: string]: any;
 }
 
 export interface CreateOfflineMemberResponse {
+  success?: boolean;
   message?: string;
-  data?: any;
+  data?: OfflineMemberItem;
   status?: boolean | string;
   [key: string]: any;
 }
