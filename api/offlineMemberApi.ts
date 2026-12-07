@@ -85,10 +85,10 @@ const offlineMemberApi = {
    */
   getOfflineMembers: async (): Promise<OfflineMemberItem[]> => {
     try {
-      console.log('📥 [offlineMemberApi.getOfflineMembers] Fetching from:', ENDPOINTS.OFFLINE_MEMBERS);
+      // console.log('📥 [offlineMemberApi.getOfflineMembers] Fetching from:', ENDPOINTS.OFFLINE_MEMBERS);
       const response = await api.get(ENDPOINTS.OFFLINE_MEMBERS);
       const raw = response.data;
-      console.log('📥 [offlineMemberApi.getOfflineMembers] Response received:', Array.isArray(raw) ? `Array(${raw.length})` : typeof raw);
+      // console.log('📥 [offlineMemberApi.getOfflineMembers] Response received:', Array.isArray(raw) ? `Array(${raw.length})` : typeof raw);
 
       if (Array.isArray(raw)) {
         return raw;
@@ -104,7 +104,7 @@ const offlineMemberApi = {
       }
       return [];
     } catch (error: any) {
-      console.error('❌ [offlineMemberApi.getOfflineMembers] Error:', error?.response?.data || error?.message);
+      // console.error('❌ [offlineMemberApi.getOfflineMembers] Error:', error?.response?.data || error?.message);
       throw error;
     }
   },
@@ -132,10 +132,10 @@ const offlineMemberApi = {
    */
   getPendingApprovals: async (): Promise<PendingApprovalApiItem[]> => {
     try {
-      console.log('📥 [offlineMemberApi.getPendingApprovals] Fetching from:', ENDPOINTS.PENDING_APPROVALS);
+      // console.log('📥 [offlineMemberApi.getPendingApprovals] Fetching from:', ENDPOINTS.PENDING_APPROVALS);
       const response = await api.get(ENDPOINTS.PENDING_APPROVALS);
       const raw = response.data;
-      console.log('📥 [offlineMemberApi.getPendingApprovals] Response received:', Array.isArray(raw) ? `Array(${raw.length})` : typeof raw);
+      // console.log('📥 [offlineMemberApi.getPendingApprovals] Response received:', Array.isArray(raw) ? `Array(${raw.length})` : typeof raw);
 
       if (Array.isArray(raw)) {
         return raw;
@@ -160,7 +160,7 @@ const offlineMemberApi = {
       }
       return [];
     } catch (error: any) {
-      console.error('❌ [offlineMemberApi.getPendingApprovals] Error:', error?.response?.data || error?.message);
+      // console.error('❌ [offlineMemberApi.getPendingApprovals] Error:', error?.response?.data || error?.message);
       throw error;
     }
   },

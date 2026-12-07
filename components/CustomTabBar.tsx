@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import { useRouter } from 'expo-router';
 
 export interface CustomTabBarProps {
   state: {
-    routes: Array<{ key: string; name: string; params?: Record<string, any> }>;
+    routes: { key: string; name: string; params?: Record<string, any> }[];
     index: number;
   };
   descriptors: Record<string, { options: any }>;
@@ -37,57 +37,63 @@ export function CustomTabBar({
   const bottomInset =
     Platform.OS === 'ios' ? Math.max(insets.bottom - 10, 6) : Math.max(insets.bottom + 12, 18);
 
-  const navigateTo = (route: { key: string; name: string }) => {
-    if (typeof navigateToTab === 'function') {
-      navigateToTab(route.key);
-    } else if (navigation?.navigate) {
-      navigation.navigate(route.name);
-    } else {
-      router.navigate(`/(tabs)/${route.name}` as any);
-    }
-   
-  };
+  const navigateTo = useCallback(
+    (route: { key: string; name: string; params?: Record<string, any> }) => {
+      if (typeof navigateToTab === 'function') {
+        navigateToTab(route.key);
+      } else if (navigation?.navigate) {
+        navigation.navigate(route.name, route.params);
+      } else {
+        router.navigate((route.name === 'index' ? '/(tabs)' : `/(tabs)/${route.name}`) as any);
+      }
+    },
+    [navigateToTab, navigation, router]
+  );
 
   // Filter visible tabs
-  const visibleRoutes = state.routes.filter((route) => {
-    const { options } = descriptors[route.key];
-    return (options as { href?: string | null }).href !== null && route.name !== 'earningDetail';
-  });
-
-  const activeVisibleIndex = visibleRoutes.findIndex(
-    (r) => r.name === state.routes[state.index]?.name
+  const visibleRoutes = useMemo(
+    () =>
+      state.routes.filter((route) => {
+        const { options } = descriptors[route.key] || {};
+        return (options as { href?: string | null })?.href !== null && route.name !== 'earningDetail';
+      }),
+    [state.routes, descriptors]
   );
+
+  const activeRouteName = state.routes[state.index]?.name;
+  const activeVisibleIndex = visibleRoutes.findIndex((r) => r.name === activeRouteName);
 
   // Dynamic bar width
   const screenWidth = Dimensions.get('window').width;
   const [barWidth, setBarWidth] = useState(screenWidth - 32);
 
-  // Real-time finger slide tracking gesture across tabs
-  const handleGestureMove = (pageX: number) => {
-    if (barWidth <= 0) return;
-    const relativeX = pageX - 16;
-    const third = barWidth / 3;
+  // Real-time finger slide tracking gesture across tabs (only when user actually slides horizontally)
+  const panHandlers = useMemo(() => {
+    const handleGestureMove = (pageX: number) => {
+      if (barWidth <= 0) return;
+      const relativeX = pageX - 16;
+      const third = barWidth / 3;
 
-    let targetIndex = 0;
-    if (relativeX < third) {
-      targetIndex = 0; // Home
-    } else if (relativeX < third * 2) {
-      targetIndex = 1; // Scan
-    } else {
-      targetIndex = 2; // Wallet
-    }
+      let targetIndex = 0;
+      if (relativeX < third) {
+        targetIndex = 0; // Home
+      } else if (relativeX < third * 2) {
+        targetIndex = 1; // Scan
+      } else {
+        targetIndex = 2; // Wallet
+      }
 
-    if (visibleRoutes[targetIndex] && activeVisibleIndex !== targetIndex) {
-      navigateTo(visibleRoutes[targetIndex]);
-    }
-  };
+      if (visibleRoutes[targetIndex] && activeVisibleIndex !== targetIndex) {
+        navigateTo(visibleRoutes[targetIndex]);
+      }
+    };
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt) => {
-        handleGestureMove(evt.nativeEvent.pageX);
+    return PanResponder.create({
+      // Let taps reach each tab button's TouchableOpacity directly on first click
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        const { dx, dy } = gestureState;
+        return Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy);
       },
       onPanResponderMove: (evt) => {
         handleGestureMove(evt.nativeEvent.pageX);
@@ -95,8 +101,8 @@ export function CustomTabBar({
       onPanResponderRelease: (evt) => {
         handleGestureMove(evt.nativeEvent.pageX);
       },
-    })
-  ).current;
+    }).panHandlers;
+  }, [barWidth, visibleRoutes, activeVisibleIndex, navigateTo]);
 
   // SVG Curve dimensions
   const w = barWidth;
@@ -123,7 +129,7 @@ export function CustomTabBar({
 
   return (
     <View
-      {...panResponder.panHandlers}
+      {...panHandlers}
       onLayout={(e) => {
         const { width } = e.nativeEvent.layout;
         if (width > 0) setBarWidth(width);

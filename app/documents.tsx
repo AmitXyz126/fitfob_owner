@@ -20,7 +20,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
-import { Container } from '@/components/Container';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -339,7 +338,14 @@ export default function DocumentsScreen() {
   };
 
   return (
-    <Container>
+    <SafeAreaView style={
+      {
+        flex: 1,
+        backgroundColor: "#ffffff",
+        paddingHorizontal:16
+      }
+    }>
+
       {/* Uploading Spinner Overlay */}
       {isUploading && (
         <View className="absolute inset-0 z-50 items-center justify-center bg-black/40">
@@ -407,7 +413,7 @@ export default function DocumentsScreen() {
       )}
 
       {/* Floating Bottom Upload Button */}
-      <View className="absolute bottom-6 left-4 right-4 bg-transparent">
+      <View className="mb-4">
         <TouchableOpacity
           onPress={() => setUploadModalVisible(true)}
           activeOpacity={0.85}
@@ -477,7 +483,7 @@ export default function DocumentsScreen() {
         statusBarTranslucent={true}
         onRequestClose={() => setPreviewVisible(false)}>
         <View style={{ flex: 1, backgroundColor: '#0F172A' }}>
-          <StatusBar barStyle="light-content" backgroundColor="#0F172A" translucent={true} />
+          <StatusBar barStyle="light-content" />
           {/* Header Bar with Proper Status Bar / Safe Area Padding */}
           <View
             style={{
@@ -696,7 +702,7 @@ export default function DocumentsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </Container>
+    </SafeAreaView>
   );
 }
 

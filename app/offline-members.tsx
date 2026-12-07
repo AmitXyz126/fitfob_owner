@@ -146,10 +146,10 @@ export default function OfflineMembersScreen() {
       else if (!isSilent) setIsLoadingOfflineMembers(true);
 
       const remote = await offlineMemberApi.getOfflineMembers();
-      console.log(
-        '📥 [fetchMembersList] Fetched remote members count:',
-        Array.isArray(remote) ? remote.length : 0
-      );
+      // console.log(
+      //   '📥 [fetchMembersList] Fetched remote members count:',
+      //   Array.isArray(remote) ? remote.length : 0
+      // );
 
       if (Array.isArray(remote)) {
         if (remote.length === 0) {
@@ -241,10 +241,10 @@ export default function OfflineMembersScreen() {
       else if (!isSilent) setIsLoadingPending(true);
 
       const remote = await offlineMemberApi.getPendingApprovals();
-      console.log(
-        '📥 [fetchPendingList] Fetched pending approvals count:',
-        Array.isArray(remote) ? remote.length : 0
-      );
+      // console.log(
+      //   '📥 [fetchPendingList] Fetched pending approvals count:',
+      //   Array.isArray(remote) ? remote.length : 0
+      // );
 
       if (Array.isArray(remote)) {
         if (remote.length === 0) {

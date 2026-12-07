@@ -816,7 +816,7 @@ const ClubProfileScreen = () => {
       <View className="mb-2 overflow-hidden rounded-[16px]">
         <ImageBackground
           source={require('../assets/images/bgprofile.png')}
-          className="justify-center p-4"
+          className="justify-center p-3"
           fadeDuration={0}
           resizeMode="cover">
           <View className="flex-row items-center">
@@ -837,31 +837,26 @@ const ClubProfileScreen = () => {
                     className="h-14 w-14 rounded-full"
                     resizeMode={profileImageUri && !imageError ? 'cover' : 'contain'}
                   />
-
-                  <View className="absolute bottom-0 right-0 rounded-full border border-white bg-[#F6163C] p-1">
-                    <MaterialIcons name="edit" size={10} color="white" />
-                  </View>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.push('/EditClubDetails')}
-                className="absolute -bottom-1 -right-1 rounded-full bg-white p-1.5 shadow-md">
-                <SquarePen size={14} color="#EF4444" strokeWidth={2.5} />
+                className="absolute -bottom-1 right-0 rounded-full bg-white p-1.5 shadow-md">
+                <SquarePen size={12} color="#EF4444" strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
 
-            <View className="ml-4 flex-1">
+            <View className="flex-1 ml-1.5">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center">
-                  {/* --- DYNAMIC NAME --- */}
                   <Text className="mr-2 font-bold text-xl text-white">{ownerName}</Text>
                   <Image className="h-5 w-5" source={require('../assets/images/white-tick.png')} />
                 </View>
                 <TouchableOpacity
                   onPress={() => router.push('/EditClubDetails')}
-                  className="flex-row items-center rounded-full bg-white/20 px-3 py-1 border border-white/30">
+                  className="flex-row items-center rounded-full bg-white/20 px-2 py-1 border border-white/30">
                   <SquarePen size={12} color="#FFF" style={{ marginRight: 4 }} />
-                  <Text className="font-semibold text-[11px] text-white">Edit Details</Text>
+                  <Text className="font-semibold text-[9px] text-white">Edit Details</Text>
                 </TouchableOpacity>
               </View>
               <Text className="text-sm text-white/90">{ownerEmail}</Text>
@@ -967,7 +962,6 @@ const ClubProfileScreen = () => {
             title="Offline Members"
             value="Add & Manage"
             onPress={() => {
-              console.log('👉 [clubProfile] Navigating to /offline-members');
               (router.push as any)('/offline-members');
             }}
           />

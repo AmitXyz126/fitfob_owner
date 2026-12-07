@@ -243,14 +243,11 @@ export default function ChangePasswordScreen() {
             </View>
           </View>
 
-          {/* Spacer */}
-          <View className="flex-1" />
-
           {/* Action Button */}
           <View className="mb-6 mt-10">
             <Button
               title={isPending ? 'Updating...' : 'Update Password'}
-              onPress={handleSubmit(onSubmit)}
+              onPress={()=>handleSubmit(onSubmit)}
               disabled={isPending}
             />
           </View>

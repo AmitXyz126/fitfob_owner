@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable react-hooks/exhaustive-deps */
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -44,37 +46,47 @@ export default function ClubTimingsScreen() {
   const hasLoadedRef = useRef(false);
 
   // --- CLOCK ANIMATION VALUES ---
-  const secondValue = useRef(new Animated.Value(0)).current;
-  const minuteValue = useRef(new Animated.Value(0)).current;
-  const hourValue = useRef(new Animated.Value(0)).current;
+  const [secondValue] = useState(() => new Animated.Value(0));
+  const [minuteValue] = useState(() => new Animated.Value(0));
+  const [hourValue] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    Animated.loop(
+    const secondLoop = Animated.loop(
       Animated.timing(secondValue, {
         toValue: 1,
         duration: 12000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
 
-    Animated.loop(
+    const minuteLoop = Animated.loop(
       Animated.timing(minuteValue, {
         toValue: 1,
         duration: 120000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
 
-    Animated.loop(
+    const hourLoop = Animated.loop(
       Animated.timing(hourValue, {
         toValue: 1,
         duration: 720000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
+
+    secondLoop.start();
+    minuteLoop.start();
+    hourLoop.start();
+
+    return () => {
+      secondLoop.stop();
+      minuteLoop.stop();
+      hourLoop.stop();
+    };
   }, [secondValue, minuteValue, hourValue]);
 
   const secondSpin = secondValue.interpolate({
@@ -156,21 +168,6 @@ export default function ClubTimingsScreen() {
     hours = hours % 12 || 12;
     const strHours = String(hours).padStart(2, '0');
     return `${strHours}:${minutes} ${ampm}`;
-  };
-
-  const formatTime24h = (timeInput: any, defaultHour: number = 6) => {
-    if (typeof timeInput === 'string') {
-      const clean = timeInput.trim();
-      const time24Match = clean.match(/^(\d{1,2}):(\d{2})$/);
-      if (time24Match) {
-        const h = String(parseInt(time24Match[1], 10)).padStart(2, '0');
-        return `${h}:${time24Match[2]}`;
-      }
-    }
-    const dateObj = ensureDate(timeInput, defaultHour);
-    const hours = String(dateObj.getHours()).padStart(2, '0');
-    const minutes = String(dateObj.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
   };
 
   const formatTimeParts = (timeInput: any, defaultHour: number = 6) => {
@@ -255,8 +252,8 @@ export default function ClubTimingsScreen() {
       const preferredProfile = savedClubProfile?.daySchedules
         ? savedClubProfile
         : savedStep3?.daySchedules
-        ? savedStep3
-        : null;
+          ? savedStep3
+          : null;
 
       if (preferredProfile?.daySchedules) {
         const isEveryday = Boolean(preferredProfile.isEverydayMode);
@@ -499,7 +496,7 @@ export default function ClubTimingsScreen() {
                 daySchedules: serializedDaySchedules,
               })
             );
-          } catch {}
+          } catch { }
         }
       } catch (e) {
         console.log('Error auto-saving timing draft:', e);
@@ -713,7 +710,7 @@ export default function ClubTimingsScreen() {
                   closingTime: closeTimeStr,
                 })
               );
-            } catch {}
+            } catch { }
           }
 
           // Immediately update React Query cache so previous screen (clubProfile) reflects new data synchronously
@@ -911,7 +908,7 @@ export default function ClubTimingsScreen() {
 
         {/* --- EVERYDAY MASTER TOGGLE CARD --- */}
         <View
-          className="mb-5 rounded-2xl border p-4 shadow-sm"
+          className="mb-5 rounded-2xl border p-3 shadow-sm"
           style={{
             borderColor: isEverydayMode ? '#F6163C' : '#E2E8F0',
             backgroundColor: isEverydayMode ? '#FFF8F8' : '#FFFFFF',
@@ -953,7 +950,7 @@ export default function ClubTimingsScreen() {
             <View
               className="mt-3.5 pt-3 flex-row items-center justify-between border-t"
               style={{ borderColor: '#FFE4E6' }}>
-              <Text className="font-bold text-[12px] text-slate-700">Everyday Timing:</Text>
+              <Text className="font-bold text-[10px] text-slate-700">Everyday Timing:</Text>
               <View className="flex-row items-center">
                 {/* Open Time Pill */}
                 <TouchableOpacity
@@ -965,26 +962,26 @@ export default function ClubTimingsScreen() {
                     )
                   }
                   activeOpacity={0.7}
-                  className="flex-row items-center rounded-xl border px-3 py-1.5"
+                  className="flex-row items-center rounded-lg border px-2 py-1"
                   style={{
                     borderColor: isEverydayOpenPickerActive ? '#F6163C' : '#FECDD3',
                     backgroundColor: '#FFFFFF',
                   }}>
                   <Ionicons
                     name="time-outline"
-                    size={14}
+                    size={12}
                     color="#F6163C"
                     style={{ marginRight: 4 }}
                   />
-                  <Text className="font-bold text-[13px] text-slate-900">
+                  <Text className="font-bold text-[9px] text-slate-900">
                     {everydayOpenParts.time}
                   </Text>
-                  <Text className="ml-1 text-[10px] font-bold text-[#F6163C]">
+                  <Text className="ml-1 text-[8px] font-bold text-[#F6163C]">
                     {everydayOpenParts.ampm}
                   </Text>
                 </TouchableOpacity>
 
-                <Text className="font-bold text-[12px] text-slate-400 mx-1.5">-</Text>
+                <Text className="font-bold text-[10px] text-slate-400 mx-1.5">-</Text>
 
                 {/* Close Time Pill */}
                 <TouchableOpacity
@@ -996,21 +993,21 @@ export default function ClubTimingsScreen() {
                     )
                   }
                   activeOpacity={0.7}
-                  className="flex-row items-center rounded-xl border px-3 py-1.5"
+                  className="flex-row items-center rounded-lg border px-2 py-1"
                   style={{
                     borderColor: isEverydayClosePickerActive ? '#F6163C' : '#FECDD3',
                     backgroundColor: '#FFFFFF',
                   }}>
                   <Ionicons
                     name="time-outline"
-                    size={14}
+                    size={12}
                     color="#F6163C"
                     style={{ marginRight: 4 }}
                   />
-                  <Text className="font-bold text-[13px] text-slate-900">
+                  <Text className="font-bold text-[9px] text-slate-900">
                     {everydayCloseParts.time}
                   </Text>
-                  <Text className="ml-1 text-[10px] font-bold text-[#F6163C]">
+                  <Text className="ml-1 text-[8px] font-bold text-[#F6163C]">
                     {everydayCloseParts.ampm}
                   </Text>
                 </TouchableOpacity>
@@ -1060,8 +1057,8 @@ export default function ClubTimingsScreen() {
                   borderColor: isEverydayMode
                     ? '#E2E8F0'
                     : dayData.isOpen
-                    ? '#CBD5E1'
-                    : '#F1F5F9',
+                      ? '#CBD5E1'
+                      : '#F1F5F9',
                   backgroundColor:
                     isEverydayMode || dayData.isOpen ? '#FFFFFF' : '#F8FAFC',
                 }}>
@@ -1238,14 +1235,11 @@ export default function ClubTimingsScreen() {
         title={
           activePicker
             ? activePicker.dayKey === 'everyday'
-              ? `Everyday • ${
-                  activePicker.type === 'openTime' ? 'Opening' : 'Closing'
-                } Time`
-              : `${
-                  DAYS_CONFIG.find((d) => d.key === activePicker.dayKey)?.name || ''
-                } • ${
-                  activePicker.type === 'openTime' ? 'Opening' : 'Closing'
-                } Time`
+              ? `Everyday • ${activePicker.type === 'openTime' ? 'Opening' : 'Closing'
+              } Time`
+              : `${DAYS_CONFIG.find((d) => d.key === activePicker.dayKey)?.name || ''
+              } • ${activePicker.type === 'openTime' ? 'Opening' : 'Closing'
+              } Time`
             : 'Select Time'
         }
         onConfirm={(selectedDate: Date) => {

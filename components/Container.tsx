@@ -11,7 +11,7 @@ export const Container = ({ children, style }: ContainerProps) => {
   const edges: Edge[] = ['top', 'left', 'right'];
 
   return (
-    <SafeAreaView edges={edges} className={styles.container} style={style}>
+    <SafeAreaView edges={edges} style={[style, {flex:1, }]} className={styles.container}>
       <StatusBar style="dark" animated />
       {children}
     </SafeAreaView>

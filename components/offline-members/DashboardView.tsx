@@ -397,7 +397,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Fixed Bottom Button: + Add Offline Member */}
       {selectedTab === 'active' && (
         <View
-          className="absolute bottom-0 left-0 right-0 bg-white/95 px-5 pt-3 border-t border-slate-100"
+          className="mb-2 bg-white/95 px-5 pt-3 border-t border-slate-100"
           style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
           <TouchableOpacity
             onPress={onPressAddMember}
