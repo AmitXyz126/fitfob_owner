@@ -3,7 +3,7 @@
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
 import OnBoarding1 from '@/components/screen/OnBoarding1';
-import OnBoarding2_Part2 from '@/components/screen/OnBoarding2';
+import OnBoarding2_Part2 from '@/components/screen/OnBoarding2_Part2';
 import OnBoarding2_Details from '@/components/screen/OnBoarding2_Details';
 import OnBoarding3 from '@/components/screen/OnBoarding3';
 import OnBoarding4 from '@/components/screen/OnBoarding4';
@@ -384,7 +384,7 @@ export default function OnBoardingStep() {
         keyboardShouldPersistTaps="handled"
         scrollEnabled={isScrollEnabled}
         showsVerticalScrollIndicator={false}>
-        <View className="mt-5 flex-1">
+        <View className="mt-5 flex-1 px-2">
           {step === 1 && (
             <OnBoarding1
               ref={onboarding1Ref}

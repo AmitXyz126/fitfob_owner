@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import  { useState, forwardRef, useImperativeHandle, useEffect } from 'react';
+import { useState, forwardRef, useImperativeHandle, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,15 +15,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
-import { getApiBaseUrl } from '@/store/useEnvStore';
+import { ENV_CONFIG, getApiBaseUrl, useEnvStore } from '@/store/useEnvStore';
 import api from '@/api/apiInstance';
 import { ENDPOINTS } from '@/api/endpoint';
-import { userDetailsApi } from '@/api/userdetailsApi';
 import { VerificationOtpModal } from '@/components/VerificationOtpModal';
- 
+
 const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any, ref) => {
   const { profileStatus, submitStep1 } = useUserDetail();
   const { user } = useAuthStore();
+  const environment = useEnvStore((state) => state.environment);
+  const isPhoneVerificationDisabled = environment === 'development' || environment === 'test';
+  const envShortLabel = ENV_CONFIG[environment]?.shortLabel || 'DEV';
   const userId = profileStatus?.id || profileStatus?.pendingClubOwnerId;
   const STORAGE_KEY = `@onboarding_step1_data_${userId || user?.id || user?.email || 'guest'}`;
   const isSubmitting = submitStep1.isPending;
@@ -31,13 +33,14 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
   const [clubName, setClubName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
   const [email, setEmail] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [LogoId, setLogoId] = useState<any>(null);
   const [isImageLoading, setIsImageLoading] = useState(false);
 
-  // OTP Verification States
-  const [isPhoneVerified, setIsPhoneVerified] = useState(false);
+  // OTP Verification States (phone verification defaults to true on Dev & Test)
+  const [isPhoneVerified, setIsPhoneVerified] = useState(isPhoneVerificationDisabled);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [otpModalVisible, setOtpModalVisible] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
@@ -47,8 +50,6 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
   // Use a flag to ensure single initialization
   const [isInitialized, setIsInitialized] = useState(false);
 
-console.log (ref ,"ref")
-console.log(initialData,"initialdata")
   const getImageUriString = (val: any): string => {
     if (!val) return '';
     let str = '';
@@ -139,12 +140,13 @@ console.log(initialData,"initialdata")
       try {
         const savedStr = await AsyncStorage.getItem(STORAGE_KEY);
         if (savedStr) savedLocal = JSON.parse(savedStr);
-      } catch (e) {}
+      } catch (e) { }
 
       const sourceData = initialData || profileStatus || {};
 
       const resolvedClubName = sourceData.clubName || savedLocal?.clubName || '';
       const resolvedOwnerName = sourceData.ownerName || savedLocal?.ownerName || '';
+      const resolvedGstNumber = sourceData.gstNumber || savedLocal?.gstNumber || '';
 
       // Phone resolution: if phone is locked from account, use cleanAuthPhone; otherwise take source/draft
       const rawCandidatePhone = sourceData.phoneNumber || sourceData.phone || savedLocal?.phone || '';
@@ -163,10 +165,11 @@ console.log(initialData,"initialdata")
       if (resolvedClubName) setClubName(resolvedClubName);
       if (resolvedOwnerName) setOwnerName(resolvedOwnerName);
       if (resolvedPhone) setPhone(resolvedPhone);
+      if (resolvedGstNumber) setGstNumber(String(resolvedGstNumber).toUpperCase());
       if (resolvedEmail) setEmail(resolvedEmail);
 
       // Verify states initialization
-      if (isPhoneLocked) {
+      if (isPhoneVerificationDisabled || isPhoneLocked) {
         setIsPhoneVerified(true);
       } else if (savedLocal?.isPhoneVerified && savedLocal?.phone === resolvedPhone && resolvedPhone.length >= 10) {
         setIsPhoneVerified(true);
@@ -222,6 +225,7 @@ console.log(initialData,"initialdata")
           clubName,
           ownerName,
           phone,
+          gstNumber,
           email,
           image,
           logoId: LogoId,
@@ -236,6 +240,7 @@ console.log(initialData,"initialdata")
     clubName,
     ownerName,
     phone,
+    gstNumber,
     email,
     image,
     LogoId,
@@ -252,25 +257,34 @@ console.log(initialData,"initialdata")
 
   const finalEmail = isEmailLocked ? realAuthEmail : email.trim();
   const finalPhone = formatPhoneDigits(phone.trim() || cleanAuthPhone);
+  const trimmedGst = gstNumber.trim().toUpperCase();
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
   const digitsCount = finalPhone.replace(/[^0-9]/g, '').length;
 
   const hasValidPhone = digitsCount >= 10;
+  const hasValidGst = trimmedGst.length === 0 || gstRegex.test(trimmedGst);
   const hasValidEmail = finalEmail.length > 0 && emailRegex.test(finalEmail);
-  const isTargetVerified = isPhoneVerified && isEmailVerified;
+  const effectivePhoneVerified = isPhoneVerificationDisabled || isPhoneVerified;
+  const isTargetVerified = effectivePhoneVerified && isEmailVerified;
 
   const isStep1Valid =
     isLogoValid &&
     isClubNameValid &&
     isOwnerNameValid &&
     hasValidPhone &&
+    hasValidGst &&
     hasValidEmail &&
     isTargetVerified;
 
   // Trigger Send OTP for unverified email or phone
   const handleSendOtp = async (type?: 'phone' | 'email') => {
     const verifyType = type || (isSignedUpWithPhone ? 'email' : 'phone');
+    if (verifyType === 'phone' && isPhoneVerificationDisabled) {
+      setIsPhoneVerified(true);
+      return;
+    }
     const targetVal = verifyType === 'phone' ? phone.trim() : email.trim();
 
     if (verifyType === 'phone') {
@@ -305,9 +319,7 @@ console.log(initialData,"initialdata")
         payload.identifier = targetVal.toLowerCase().trim();
       }
 
-      console.log('📡 [POST ' + ENDPOINTS.PENDING_SEND_OTP + ']:', payload, 'Sending OTP');
-      const res = await api.post(ENDPOINTS.PENDING_SEND_OTP, payload);
-      console.log('✅ resendPendingOtp success:', res);
+      await api.post(ENDPOINTS.PENDING_SEND_OTP, payload);
       setOtpSent(true);
       setOtpModalVisible(true);
       Toast.show({
@@ -403,6 +415,10 @@ console.log(initialData,"initialdata")
         return Alert.alert('Required', 'Please enter a valid 10-digit phone number.');
       }
 
+      if (trimmedGst && !gstRegex.test(trimmedGst)) {
+        return Alert.alert('Invalid GST Number', 'Please enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5).');
+      }
+
       if (!emailToSubmit) {
         return Alert.alert('Required', 'Email Address is required.');
       }
@@ -411,7 +427,7 @@ console.log(initialData,"initialdata")
         return Alert.alert('Invalid Email', 'Please enter a valid email address.');
       }
 
-      if (!isPhoneVerified) {
+      if (!effectivePhoneVerified) {
         Alert.alert(
           'Phone Verification Required',
           'Please verify your phone number before proceeding.',
@@ -439,6 +455,7 @@ console.log(initialData,"initialdata")
         clubName: clubName.trim(),
         ownerName: ownerName.trim(),
         phone: phoneToSubmit,
+        gstNumber: trimmedGst,
         email: emailToSubmit,
         logo: logoToUse,
       };
@@ -447,13 +464,18 @@ console.log(initialData,"initialdata")
         await submitStep1.mutateAsync(payload);
         if (onNext) onNext();
       } catch (error: any) {
-        console.error('Error submitting step 1:', error);
+        console.error(
+          'Error submitting step 1:',
+          error?.response?.status,
+          JSON.stringify(error?.response?.data || error?.message || error)
+        );
       }
     },
     getFormData: () => ({
       clubName,
       ownerName,
       phoneNumber: formatPhoneDigits(phone) || phone,
+      gstNumber: gstNumber.trim().toUpperCase(),
       email: isDummyEmail(email) ? '' : email,
       logo: LogoId,
     }),
@@ -462,6 +484,7 @@ console.log(initialData,"initialdata")
       setClubName('');
       setOwnerName('');
       setPhone('');
+      setGstNumber('');
       setEmail('');
       setImage(null);
     },
@@ -533,13 +556,12 @@ console.log(initialData,"initialdata")
             Phone Number{isPhoneLocked ? ' (from account)' : ''}
           </Text>
           <View
-            className={`h-14 w-full flex-row items-center rounded-xl border px-3 ${
-              isSubmitting || isPhoneLocked
-                ? 'border-slate-200 bg-slate-100'
-                : isPhoneVerified
-                  ? 'border-emerald-300 bg-emerald-50/20'
-                  : 'border-slate-200 bg-white'
-            }`}>
+            className={`h-14 w-full flex-row items-center rounded-xl border px-3 ${isSubmitting || isPhoneLocked
+              ? 'border-slate-200 bg-slate-100'
+              : effectivePhoneVerified
+                ? 'border-emerald-300 bg-emerald-50/20'
+                : 'border-slate-200 bg-white'
+              }`}>
             <View className="mr-3 h-6 flex-row items-center border-r border-slate-200 pr-3">
               <Image
                 source={{ uri: 'https://flagcdn.com/w40/in.png' }}
@@ -555,7 +577,7 @@ console.log(initialData,"initialdata")
                 const cleaned = text.replace(/[^0-9]/g, '').slice(0, 10);
                 setPhone(cleaned);
                 if (!isPhoneLocked) {
-                  setIsPhoneVerified(false);
+                  setIsPhoneVerified(isPhoneVerificationDisabled);
                   setOtpSent(false);
                 }
               }}
@@ -570,6 +592,13 @@ console.log(initialData,"initialdata")
             <View className="ml-2 flex-row items-center">
               {isPhoneLocked ? (
                 <MaterialIcons name="lock" size={18} color="#94A3B8" />
+              ) : isPhoneVerificationDisabled ? (
+                <View className="flex-row items-center rounded-lg bg-emerald-50 px-2.5 py-1.5 border border-emerald-200">
+                  <Ionicons name="checkmark-circle" size={14} color="#059669" style={{ marginRight: 4 }} />
+                  <Text className="text-[11px] font-bold text-emerald-600">
+                    Verified ({envShortLabel})
+                  </Text>
+                </View>
               ) : isPhoneVerified ? (
                 <View className="flex-row items-center rounded-lg bg-emerald-50 px-2.5 py-1.5 border border-emerald-200">
                   <Ionicons name="checkmark-circle" size={14} color="#059669" style={{ marginRight: 4 }} />
@@ -594,6 +623,38 @@ console.log(initialData,"initialdata")
           </View>
         </View>
 
+        {/* GST NUMBER FIELD */}
+        <View>
+          <View className="mb-2 ml-1 mt-4 flex-row items-center justify-between">
+            <Text className="font-medium text-[13px] text-slate-500">GST Number</Text>
+            <Text className="text-[11px] font-medium text-slate-400">Optional</Text>
+          </View>
+          <TextInput
+            value={gstNumber}
+            onChangeText={(text) => {
+              const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+              setGstNumber(cleaned);
+            }}
+            editable={!isSubmitting}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={15}
+            placeholder="Enter 15-digit GSTIN (e.g. 22AAAAA0000A1Z5)"
+            placeholderTextColor="#94A3B8"
+            className={`h-14 w-full rounded-xl border px-4 font-medium text-[15px] ${isSubmitting
+              ? 'border-slate-100 bg-slate-50 text-slate-400'
+              : !hasValidGst
+                ? 'border-rose-400 bg-rose-50/20 text-slate-900'
+                : 'border-slate-200 bg-white text-slate-900'
+              }`}
+          />
+          {!hasValidGst ? (
+            <Text className="mt-1 ml-1 text-[11px] font-medium text-rose-600">
+              Enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5)
+            </Text>
+          ) : null}
+        </View>
+
         {/* EMAIL ADDRESS FIELD */}
         <View className="mb-6 mt-4">
           <Text className="mb-2 ml-1 font-medium text-[13px] text-slate-500">
@@ -615,15 +676,14 @@ console.log(initialData,"initialdata")
               autoCapitalize="none"
               placeholder="Enter email address"
               placeholderTextColor="#94A3B8"
-              className={`h-14 w-full rounded-xl border pl-4 font-medium text-[15px] ${
-                isSubmitting || isEmailLocked
-                  ? 'border-slate-200 bg-slate-100 text-slate-500 pr-10'
-                  : isEmailVerified
-                    ? 'border-emerald-300 bg-emerald-50/20 text-slate-900 pr-24'
-                    : emailRegex.test(email.trim())
-                      ? 'border-slate-200 bg-white text-slate-900 pr-28'
-                      : 'border-slate-200 bg-white text-slate-900 pr-4'
-              }`}
+              className={`h-14 w-full rounded-xl border pl-4 font-medium text-[15px] ${isSubmitting || isEmailLocked
+                ? 'border-slate-200 bg-slate-100 text-slate-500 pr-10'
+                : isEmailVerified
+                  ? 'border-emerald-300 bg-emerald-50/20 text-slate-900 pr-24'
+                  : emailRegex.test(email.trim())
+                    ? 'border-slate-200 bg-white text-slate-900 pr-28'
+                    : 'border-slate-200 bg-white text-slate-900 pr-4'
+                }`}
             />
             {/* RIGHT ACTION INSIDE EMAIL FIELD */}
             <View className="absolute right-2.5 flex-row items-center">

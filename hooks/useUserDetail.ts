@@ -122,13 +122,19 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['club-owner-me'] });
-      // Toast.show({ type: 'success', text1: 'Step 1 Saved! ✅' });
     },
     onError: (error: any) => {
+      const errData = error?.response?.data;
+      const errMsg =
+        errData?.error?.message ||
+        errData?.message ||
+        error?.message ||
+        'Something went wrong';
+      console.error('submitStep1 error:', error?.response?.status, errData || error?.message);
       Toast.show({
         type: 'error',
         text1: 'Error',
-        text2: error.response?.data?.message || 'Something went wrong',
+        text2: errMsg,
       });
     },
   });

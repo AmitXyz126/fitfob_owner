@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { EnvironmentFooter } from '@/components/EnvironmentFooter';
 
 const images = [
   require('../assets/images/welcome4.png'),
@@ -67,10 +68,10 @@ export default function Welcome() {
 
   // Staggered converging animation values:
   // Tag slides from left, Line 1 from left, Line 2 from right, Quote from bottom
-  const tagAnim = useRef(new Animated.Value(0)).current;
-  const line1Anim = useRef(new Animated.Value(0)).current;
-  const line2Anim = useRef(new Animated.Value(0)).current;
-  const quoteAnim = useRef(new Animated.Value(0)).current;
+  const [tagAnim] = useState(() => new Animated.Value(0));
+  const [line1Anim] = useState(() => new Animated.Value(0));
+  const [line2Anim] = useState(() => new Animated.Value(0));
+  const [quoteAnim] = useState(() => new Animated.Value(0));
 
   const realIndex = (index - 1 + images.length) % images.length;
   const currentMotivational = MOTIVATIONAL_DATA[realIndex] || MOTIVATIONAL_DATA[0];
@@ -112,7 +113,7 @@ export default function Welcome() {
         }),
       ]),
     ]).start();
-  }, [realIndex]);
+  }, [realIndex, tagAnim, line1Anim, line2Anim, quoteAnim]);
 
   // ⏱ Autoplay
   useEffect(() => {
@@ -310,6 +311,7 @@ export default function Welcome() {
                 <Text onPress={() => router.push('/privacy')}>Privacy Policy.</Text>
               </Text>
             </View>
+            <EnvironmentFooter appName="FitFob Club" appType="owner" />
           </View>
         </LinearGradient>
       </View>

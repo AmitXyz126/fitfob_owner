@@ -56,43 +56,7 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
   const mapRef = useRef<LocationMapPickerHandle>(null);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // --- 1. Load Saved Data or Current Location ---
-  useEffect(() => {
-    const loadSavedMap = async () => {
-      try {
-        // Fetch current live GPS location by default
-        const gotCurrent = await getCurrentLocation();
-
-        // Fallback to saved profile coordinates if GPS not acquired
-        if (!gotCurrent && profileStatus?.latitude && profileStatus?.longitude) {
-          const lat = parseFloat(profileStatus.latitude);
-          const lng = parseFloat(profileStatus.longitude);
-          if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
-            const newRegion = {
-              latitude: lat,
-              longitude: lng,
-              latitudeDelta: 0.005,
-              longitudeDelta: 0.005,
-            };
-            setRegion(newRegion);
-            mapRef.current?.animateToRegion(newRegion);
-            getAddressFromCoords(lat, lng);
-          }
-        }
-      } catch (e) {
-        console.log('Error loading map storage', e);
-      } finally {
-        setIsInitialized(true);
-        setIsLocalLoaded(true);
-      }
-    };
-
-    if (!isInitialized) {
-      loadSavedMap();
-    }
-  }, [isInitialized]);
-
-  // --- 2. Reverse Geocoding (Native First, OSM Fallback) ---
+  // --- 1. Reverse Geocoding (Native First, OSM Fallback) ---
   const getAddressFromCoords = async (lat: number, lng: number) => {
     if (!lat || !lng) return;
 
@@ -290,6 +254,83 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
     }
   };
 
+  const getCurrentLocation = async (): Promise<boolean> => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+
+      if (status !== 'granted') {
+        Alert.alert('Permission denied', 'Please grant location permission to detect your current location.');
+        return false;
+      }
+
+      let location = null;
+      try {
+        location = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+      } catch {
+        try {
+          location = await Location.getLastKnownPositionAsync();
+        } catch {
+          // ignore
+        }
+      }
+
+      if (location?.coords) {
+        const newRegion = {
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          latitudeDelta: 0.005,
+          longitudeDelta: 0.005,
+        };
+
+        setRegion(newRegion);
+        mapRef.current?.animateToRegion(newRegion);
+        getAddressFromCoords(newRegion.latitude, newRegion.longitude);
+        return true;
+      }
+    } catch (err) {
+      console.log('GPS Location Error:', err);
+    }
+    return false;
+  };
+
+  // --- 2. Load Saved Data or Current Location ---
+  useEffect(() => {
+    const loadSavedMap = async () => {
+      try {
+        // Fetch current live GPS location by default
+        const gotCurrent = await getCurrentLocation();
+
+        // Fallback to saved profile coordinates if GPS not acquired
+        if (!gotCurrent && profileStatus?.latitude && profileStatus?.longitude) {
+          const lat = parseFloat(profileStatus.latitude);
+          const lng = parseFloat(profileStatus.longitude);
+          if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+            const newRegion = {
+              latitude: lat,
+              longitude: lng,
+              latitudeDelta: 0.005,
+              longitudeDelta: 0.005,
+            };
+            setRegion(newRegion);
+            mapRef.current?.animateToRegion(newRegion);
+            getAddressFromCoords(lat, lng);
+          }
+        }
+      } catch (e) {
+        console.log('Error loading map storage', e);
+      } finally {
+        setIsInitialized(true);
+        setIsLocalLoaded(true);
+      }
+    };
+
+    if (!isInitialized) {
+      loadSavedMap();
+    }
+  }, [isInitialized]);
+
   // --- 3. OSM Search  ---
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -351,47 +392,6 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
 
     setSearchResults([]);
 
-  };
-
-  const getCurrentLocation = async (): Promise<boolean> => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-
-      if (status !== 'granted') {
-        Alert.alert('Permission denied', 'Please grant location permission to detect your current location.');
-        return false;
-      }
-
-      let location = null;
-      try {
-        location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-      } catch {
-        try {
-          location = await Location.getLastKnownPositionAsync();
-        } catch {
-          // ignore
-        }
-      }
-
-      if (location?.coords) {
-        const newRegion = {
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-          latitudeDelta: 0.005,
-          longitudeDelta: 0.005,
-        };
-
-        setRegion(newRegion);
-        mapRef.current?.animateToRegion(newRegion);
-        getAddressFromCoords(newRegion.latitude, newRegion.longitude);
-        return true;
-      }
-    } catch (err) {
-      console.log('GPS Location Error:', err);
-    }
-    return false;
   };
 
   const handleConfirm = async () => {

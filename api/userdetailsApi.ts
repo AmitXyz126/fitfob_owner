@@ -143,6 +143,9 @@ export const userDetailsApi = {
     formData.append('clubName', data.clubName);
     formData.append('ownerName', data.ownerName);
     formData.append('phoneNumber', data.phone);
+    if (data.gstNumber) {
+      formData.append('gstNumber', data.gstNumber);
+    }
     formData.append('email', data.email);
 
     if (data.logo?.uri) {
@@ -536,6 +539,7 @@ export const userDetailsApi = {
         if (payloadData.phoneNumber || payloadData.phone) {
           formData.append('phoneNumber', payloadData.phoneNumber || payloadData.phone);
         }
+        if (payloadData.gstNumber) formData.append('gstNumber', payloadData.gstNumber);
         if (payloadData.email) formData.append('email', payloadData.email);
         if (payloadData.logo) formData.append('logo', payloadData.logo);
 
