@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/utility/queryClient';
-import { SplashScreen, Stack, ErrorBoundaryProps } from 'expo-router';
+import { SplashScreen, Stack, ErrorBoundaryProps, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import Toast, { BaseToast, ErrorToast, InfoToast, ToastConfig } from 'react-native-toast-message';
 import '../global.css';
 import { useFonts } from 'expo-font';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +14,12 @@ import {
   registerDeviceTokenWithBackend,
   setupNotificationListeners,
 } from '@/services/notificationService';
+import {
+  consumePendingOwnerNotificationTarget,
+  queueOwnerNotificationTarget,
+  resolveOwnerNotificationTarget,
+  subscribePendingOwnerNotificationTarget,
+} from '@/services/notificationNavigation';
 
 // Keep the splash screen visible while loading fonts and assets to avoid white screen flash
 SplashScreen.preventAutoHideAsync().catch(() => { });
@@ -72,6 +78,9 @@ const toastConfig: ToastConfig = {
 };
 
 export default function Layout() {
+  const router = useRouter();
+  const segments = useSegments();
+  const rootNavigationState = useRootNavigationState();
 
   const [loaded] = useFonts({
     'PlusJakartaSans-Regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
@@ -83,6 +92,7 @@ export default function Layout() {
   const user = useAuthStore((state) => state.user);
   const isEnvInitialized = useEnvStore((state) => state.isEnvInitialized);
   const initializeEnv = useEnvStore((state) => state.initializeEnv);
+  const [pendingNotifTick, setPendingNotifTick] = useState(0);
 
   useEffect(() => {
     initializeEnv();
@@ -94,23 +104,67 @@ export default function Layout() {
     }
   }, [loaded]);
 
-  // Setup push notification listeners (foreground alerts, taps, token refresh)
+  // Setup push notification listeners (foreground alerts, taps, killed state, token refresh)
   useEffect(() => {
+    const unsubPending = subscribePendingOwnerNotificationTarget(() => {
+      setPendingNotifTick((n) => n + 1);
+    });
+
+    const invalidateOwnerQueries = () => {
+      queryClient.invalidateQueries({ queryKey: ['today-checkins'] });
+      queryClient.invalidateQueries({ queryKey: ['trial-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['trial-guests'] });
+    };
+
     const unsubscribe = setupNotificationListeners(
       (notification) => {
         console.log('🔔 Foreground push notification received:', notification);
+        invalidateOwnerQueries();
       },
       (response) => {
         console.log('📲 Push notification tapped by user:', response);
+        invalidateOwnerQueries();
+        const target = resolveOwnerNotificationTarget(response);
+        queueOwnerNotificationTarget(target);
       }
     );
 
     return () => {
+      unsubPending();
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       }
     };
   }, []);
+
+  useEffect(() => {
+    const authToken = user?.token || user?.jwt;
+    if (!loaded || !isEnvInitialized || !rootNavigationState?.key || !authToken) {
+      return;
+    }
+
+    const firstSegment = segments[0];
+    if (!firstSegment || firstSegment === 'splash') {
+      return;
+    }
+
+    const target = consumePendingOwnerNotificationTarget();
+    if (target) {
+      router.push({
+        pathname: target.pathname as any,
+        params: target.params,
+      });
+    }
+  }, [
+    loaded,
+    isEnvInitialized,
+    rootNavigationState?.key,
+    user?.token,
+    user?.jwt,
+    segments,
+    pendingNotifTick,
+    router,
+  ]);
 
   // Automatically register device token with FitFob backend once user is authenticated
   useEffect(() => {

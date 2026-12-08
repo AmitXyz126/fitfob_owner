@@ -767,7 +767,9 @@ export default function CheckinsScreen() {
               queryClient.invalidateQueries({ queryKey: ['today-checkins'] });
               queryClient.invalidateQueries({ queryKey: ['trial-settings'] });
               useCheckinStore.getState().fetchTodayCheckins().catch(() => { });
-              router.replace('/(tabs)');
+              setScanned(false);
+              setManualId('');
+              router.push('/checkin-list');
             } else {
               setScanned(false);
               setManualId('');
@@ -870,10 +872,6 @@ export default function CheckinsScreen() {
                 <TouchableOpacity
                   onPress={() => {
                     bottomSheetRef.current?.close();
-                    queryClient.invalidateQueries({ queryKey: ['today-checkins'] });
-                    queryClient.invalidateQueries({ queryKey: ['trial-settings'] });
-                    useCheckinStore.getState().fetchTodayCheckins().catch(() => { });
-                    router.replace('/(tabs)');
                   }}
                   activeOpacity={0.8}
                   className="mt-5 w-full items-center justify-center rounded-2xl bg-[#F6163C] py-4">

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { View, Platform } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Toast from 'react-native-toast-message';
@@ -38,6 +38,7 @@ import {
 
 export default function OfflineMembersScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const insets = useSafeAreaInsets();
   const environment = useEnvStore((state) => state.environment);
   const isNonProdEnv = environment === 'development' || environment === 'test';
@@ -54,7 +55,9 @@ export default function OfflineMembersScreen() {
   const [pendingApprovals, setPendingApprovals] = useState<PendingApprovalItem[]>([]);
   const [isLoadingPending, setIsLoadingPending] = useState(false);
   const [isRefreshingPending, setIsRefreshingPending] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<'active' | 'pending'>('active');
+  const [selectedTab, setSelectedTab] = useState<'active' | 'pending'>(
+    params.tab === 'pending' ? 'pending' : 'active'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'expiry' | 'name'>('expiry');
 
@@ -323,6 +326,13 @@ export default function OfflineMembersScreen() {
       if (isPullRefresh) setIsRefreshingPending(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (params.tab === 'pending') {
+      setSelectedTab('pending');
+      fetchPendingList(false);
+    }
+  }, [params.tab, fetchPendingList]);
 
   // Fetch contract plans & existing offline members & pending approvals on mount
   useEffect(() => {

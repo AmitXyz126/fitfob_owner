@@ -401,7 +401,10 @@ export async function sendLocalNotification(
       content: {
         title,
         body,
-        data,
+        data: {
+          ...data,
+          _fromFcmForeground: 'true',
+        },
         sound: 'default',
         color: '#E23744',
         ...(imageUrl
@@ -442,6 +445,10 @@ export function setupNotificationListeners(
   if (Notifications?.addNotificationReceivedListener) {
     try {
       const sub = Notifications.addNotificationReceivedListener((notification) => {
+        const data: any = notification?.request?.content?.data || {};
+        if (data?._fromFcmForeground === 'true') {
+          return;
+        }
         // console.log('🔔 [Expo Notification] Foreground received:', notification);
         if (onNotificationReceived) {
           onNotificationReceived(notification);
@@ -457,6 +464,13 @@ export function setupNotificationListeners(
   if (Notifications?.addNotificationResponseReceivedListener) {
     try {
       const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+        if (
+          Notifications?.DEFAULT_ACTION_IDENTIFIER &&
+          response?.actionIdentifier &&
+          response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
+        ) {
+          return;
+        }
         // console.log('📲 [Expo Notification] User tapped notification:', response);
         if (onNotificationOpened) {
           onNotificationOpened(response);
@@ -465,6 +479,28 @@ export function setupNotificationListeners(
       unsubscribers.push(() => sub.remove());
     } catch (err) {
       console.warn('⚠️ Failed to add Expo notification response listener:', err);
+    }
+  }
+
+  // 2b. Expo Notifications - Cold start / killed state tap
+  if (Notifications?.getLastNotificationResponseAsync) {
+    try {
+      Notifications.getLastNotificationResponseAsync()
+        .then((response) => {
+          if (
+            response &&
+            (!Notifications?.DEFAULT_ACTION_IDENTIFIER ||
+              !response.actionIdentifier ||
+              response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER)
+          ) {
+            if (onNotificationOpened) {
+              onNotificationOpened(response);
+            }
+          }
+        })
+        .catch(() => {});
+    } catch (err) {
+      console.warn('⚠️ Failed checking last Expo notification response:', err);
     }
   }
 
