@@ -3,7 +3,6 @@ import { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
-  Image,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
@@ -439,30 +438,50 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
   };
 
   return (
-    <View className="flex-1 bg-white px-1">
-      <Text className="mb-4 font-bold text-[26px] text-slate-900">Fill your location</Text>
+    <View className="flex-1 bg-white">
+      <Text className="mb-3 font-bold text-[24px] text-[#1C1C1C]">Fill your location</Text>
 
-      {/* --- OSM Search Input Replace Google --- */}
-      <View className="relative z-[100] mb-4">
-        <View className="flex-row items-center rounded-2xl border border-slate-200 bg-white px-4 py-1">
+      {/* --- OSM Search Input --- */}
+      <View className="relative z-[100] mb-3">
+        <View className="h-12 flex-row items-center rounded-2xl border border-slate-200 bg-white px-3.5">
           <MaterialIcons name="search" size={20} color="#94A3B8" />
           <TextInput
             placeholder="Search for your gym area..."
+            placeholderTextColor="#94A3B8"
             value={searchQuery}
             onChangeText={searchLocation}
-            className="ml-2 h-12 flex-1 text-slate-600"
+            returnKeyType="search"
+            className="ml-2 flex-1 text-[14px] font-medium text-slate-700"
           />
-          {isSearching && <ActivityIndicator size="small" color="#F6163C" />}
+          {isSearching ? (
+            <ActivityIndicator size="small" color="#F6163C" />
+          ) : searchQuery.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => {
+                setSearchQuery('');
+                setSearchResults([]);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.7}>
+              <MaterialIcons name="cancel" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {searchResults.length > 0 && (
-          <View className="absolute top-[58px] z-[1000] w-full rounded-xl border border-slate-100 bg-white shadow-xl">
+          <View
+            style={{ elevation: 6 }}
+            className="absolute top-[52px] z-[1000] max-h-56 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
             {searchResults.map((item: any, index) => (
               <TouchableOpacity
-                key={index}
+                key={item.place_id || index}
                 onPress={() => selectSearchResult(item)}
-                className="border-b border-slate-50 p-4">
-                <Text className="text-sm text-slate-700" numberOfLines={1}>
+                activeOpacity={0.7}
+                className={`flex-row items-center px-3.5 py-3 ${
+                  index < searchResults.length - 1 ? 'border-b border-slate-100' : ''
+                }`}>
+                <MaterialIcons name="location-on" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+                <Text className="flex-1 text-[13px] text-slate-700" numberOfLines={1}>
                   {item.display_name}
                 </Text>
               </TouchableOpacity>
@@ -472,7 +491,7 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
       </View>
 
       {/* Map View Section */}
-      <View className="relative z-10 h-[400px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-gray-100">
+      <View className="relative z-10 min-h-[290px] flex-1 w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-100">
         <LocationMapPicker
           ref={mapRef}
           style={{ flex: 1 }}
@@ -486,56 +505,71 @@ const OnBoarding2_Part2 = ({ onConfirm, onMapTouchStart, onMapTouchEnd }: OnBoar
         <View
           className="absolute left-1/2 top-1/2 -ml-5 -mt-10 items-center justify-center"
           pointerEvents="none">
-          <Image
-            source={{ uri: 'https://cdn-icons-png.flaticon.com/512/684/684908.png' }}
-            className="h-10 w-10"
-            tintColor="#F6163C"
-          />
+          <MaterialIcons name="location-on" size={40} color="#F6163C" />
+          <View className="-mt-1.5 h-2 w-2 rounded-full bg-black/25" />
         </View>
 
         <TouchableOpacity
           onPress={getCurrentLocation}
-          className="absolute bottom-4 right-4 flex-row items-center rounded-xl bg-white px-3 py-2 shadow-lg">
-          <MaterialIcons name="my-location" size={18} color="#F6163C" />
-          <Text className="ml-1 font-semibold text-[12px] text-slate-500">Current Location</Text>
+          activeOpacity={0.85}
+          style={{ elevation: 4 }}
+          className="absolute bottom-3 right-3 flex-row items-center rounded-full border border-slate-200/80 bg-white px-3.5 py-2 shadow-md">
+          <MaterialIcons name="my-location" size={16} color="#F6163C" />
+          <Text className="ml-1.5 font-semibold text-[12px] text-slate-700">Current Location</Text>
         </TouchableOpacity>
       </View>
 
-      <View className="mt-4 rounded-[24px] border border-slate-100 bg-white p-5 shadow-sm">
-        <View className="mb-2 flex-row items-center justify-between">
-          <View className="flex-1 flex-row items-center">
-            <View className="mr-2 rounded-full bg-red-50 p-1.5">
-              <MaterialIcons name="location-on" size={18} color="#F6163C" />
+      {/* Selected Location Summary Card */}
+      <View className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+        <View className="flex-row items-start">
+          <View className="mr-3 mt-0.5 rounded-full border border-rose-100 bg-rose-50 p-2">
+            <MaterialIcons name="location-on" size={18} color="#F6163C" />
+          </View>
+          <View className="flex-1">
+            <View className="flex-row items-center justify-between">
+              <Text className="flex-1 font-bold text-[15px] text-slate-900" numberOfLines={1}>
+                {locationInfo.name}
+              </Text>
+              {isReverseGeocoding && (
+                <ActivityIndicator size="small" color="#F6163C" style={{ marginLeft: 8 }} />
+              )}
             </View>
-            <Text className="font-bold text-[16px] text-slate-800" numberOfLines={1}>
-              {locationInfo.name}
+            <Text className="mt-0.5 text-[12.5px] leading-[18px] text-slate-500" numberOfLines={2}>
+              {locationInfo.address}
             </Text>
           </View>
         </View>
+      </View>
 
-        <Text className="mb-4 ml-8 text-[13px] text-slate-500" numberOfLines={2}>
-          {locationInfo.address}
-        </Text>
-
+      {/* Bottom Action & Auth Footer */}
+      <View className="bg-white pb-6 pt-3">
         <TouchableOpacity
           onPress={handleConfirm}
           disabled={submitStep2.isPending || isReverseGeocoding}
-          className={`w-full flex-row items-center justify-center rounded-xl py-4 ${submitStep2.isPending || isReverseGeocoding ? 'bg-slate-300' : 'bg-[#F6163C]'}`}>
+          activeOpacity={0.8}
+          className={`w-full flex-row items-center justify-center rounded-2xl p-4 ${
+            submitStep2.isPending || isReverseGeocoding ? 'bg-[#E5E7EB]' : 'bg-[#F6163C]'
+          }`}>
           {submitStep2.isPending ? (
             <ActivityIndicator color="white" />
           ) : (
-            <Text className="font-bold text-white">Confirm & Proceed</Text>
+            <Text
+              className={`text-center font-bold text-base ${
+                isReverseGeocoding ? 'text-slate-400' : 'text-white'
+              }`}>
+              Confirm & Proceed
+            </Text>
           )}
         </TouchableOpacity>
 
-        <View className="mt-5 flex-row items-center my-2">
+        <View className="mt-4 flex-row items-center">
           <LinearGradient
             colors={['transparent', '#F6163C']}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={{ flex: 1, height: 1.5 }}
           />
-          <View className="px-3 flex-row items-center">
+          <View className="flex-row items-center px-3">
             <TouchableOpacity
               onPress={async () => {
                 try {

@@ -1,12 +1,17 @@
+import { NativeModules } from 'react-native';
+
 let LoginManager: any = null;
 let AccessToken: any = null;
 
-try {
-  const FacebookModule = require("react-native-fbsdk-next");
-  LoginManager = FacebookModule.LoginManager;
-  AccessToken = FacebookModule.AccessToken;
-} catch (e) {
-  console.warn("Facebook native module not available (expected in Expo Go).");
+if (NativeModules?.FBLoginManager && NativeModules?.FBAccessToken) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const FacebookModule = require('react-native-fbsdk-next');
+    LoginManager = FacebookModule.LoginManager;
+    AccessToken = FacebookModule.AccessToken;
+  } catch {
+    console.warn('Facebook native module not available (expected in Expo Go).');
+  }
 }
 
 export const facebookAuthService = {
@@ -75,11 +80,11 @@ export const facebookAuthService = {
    * Logs the user out of the Facebook SDK session.
    */
   signOut: async (): Promise<void> => {
-    if (!LoginManager) return;
+    if (!LoginManager || !NativeModules?.FBLoginManager) return;
     try {
       LoginManager.logOut();
     } catch (error) {
-      console.error("Facebook Sign-Out failed:", error);
+      console.warn('Facebook Sign-Out skipped/failed:', error);
     }
   },
 };

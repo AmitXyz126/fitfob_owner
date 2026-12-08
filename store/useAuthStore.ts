@@ -65,7 +65,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
       try {
         const { facebookAuthService } = await import('@/services/facebookAuth');
-        await facebookAuthService.signOut();
+        await facebookAuthService.signOut;
       } catch (fbErr) {
         console.warn('⚠️ Facebook sign-out warning:', fbErr);
       }

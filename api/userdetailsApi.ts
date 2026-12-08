@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import api from './apiInstance';
 import { ENDPOINTS } from './endpoint';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -46,19 +47,28 @@ export const userDetailsApi = {
   getMe: async () => {
     try {
       const currentUser = useAuthStore.getState().user;
-      const currentUserEmail = currentUser?.email ? String(currentUser.email).toLowerCase().trim() : '';
+      const currentUserEmail = currentUser?.email
+        ? String(currentUser.email).toLowerCase().trim()
+        : '';
 
       const response = await api.get(ENDPOINTS.GET_ONBOARDING_STATUS);
       const data = response.data;
+      console.log('Data: ', data);
+
       if (data) {
         const details = data.details || (data.data ? data.data : {});
-        const recordEmail = (details.email || data.email || data.user?.email)
-          ? String(details.email || data.email || data.user?.email).toLowerCase().trim()
-          : '';
+        const recordEmail =
+          details.email || data.email || data.user?.email
+            ? String(details.email || data.email || data.user?.email)
+                .toLowerCase()
+                .trim()
+            : '';
 
         // Safety check: If API returns a record for a different user email, ignore it and treat as fresh draft
         if (recordEmail && currentUserEmail && recordEmail !== currentUserEmail) {
-          console.warn(`⚠️ [getMe] Email mismatch: backend record is for (${recordEmail}), but logged in user is (${currentUserEmail}). Defaulting to fresh draft.`);
+          console.warn(
+            `⚠️ [getMe] Email mismatch: backend record is for (${recordEmail}), but logged in user is (${currentUserEmail}). Defaulting to fresh draft.`
+          );
           return {
             status: 'draft',
             currentStep: 1,
@@ -74,7 +84,8 @@ export const userDetailsApi = {
         };
 
         const currentStep = data.currentStep ?? details.currentStep ?? 1;
-        const realStatus = details.status || (data.status === 'pending' ? 'draft' : data.status) || 'draft';
+        const realStatus =
+          details.status || (data.status === 'pending' ? 'draft' : data.status) || 'draft';
 
         const isApproved =
           mergedData.isApprovedOwner === true ||
@@ -91,13 +102,14 @@ export const userDetailsApi = {
           isApprovedOwner: isApproved,
           verification_status: isApproved
             ? 'approved'
-            : mergedData.verification_status || mergedData.verificationStatus || (realStatus === 'in_review' || realStatus === 'completed' ? 'in_review' : 'draft'),
+            : mergedData.verification_status ||
+              mergedData.verificationStatus ||
+              (realStatus === 'in_review' || realStatus === 'completed' ? 'in_review' : 'draft'),
         };
       }
       return data;
-    } catch (error: any) {
-      // console.log('GET_ONBOARDING_STATUS error in getMe, checking club-owners fallback:', error?.response?.status, error?.message);
-
+      
+    } catch (e: any) {
       const currentUserId = useAuthStore.getState().user?.id;
       const currentUserEmail = useAuthStore.getState().user?.email;
 
@@ -107,10 +119,17 @@ export const userDetailsApi = {
 
         if (Array.isArray(ownerList) && ownerList.length > 0) {
           const matchingOwner = ownerList.find((o: any) => {
-            const ownerUserId = o?.user?.id || o?.userId || o?.attributes?.user?.data?.id || o?.user_id;
+            const ownerUserId =
+              o?.user?.id || o?.userId || o?.attributes?.user?.data?.id || o?.user_id;
             const ownerEmail = o?.email || o?.user?.email || o?.attributes?.email;
-            if (currentUserId && ownerUserId && String(ownerUserId) === String(currentUserId)) return true;
-            if (currentUserEmail && ownerEmail && String(ownerEmail).toLowerCase() === String(currentUserEmail).toLowerCase()) return true;
+            if (currentUserId && ownerUserId && String(ownerUserId) === String(currentUserId))
+              return true;
+            if (
+              currentUserEmail &&
+              ownerEmail &&
+              String(ownerEmail).toLowerCase() === String(currentUserEmail).toLowerCase()
+            )
+              return true;
             return false;
           });
 
@@ -160,17 +179,13 @@ export const userDetailsApi = {
       formData.append('logo', data.logo);
     }
 
-    const response = await api.post(
-      ENDPOINTS.STEP_1,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          Accept: 'application/json',
-        },
-        transformRequest: (data) => data,
-      }
-    );
+    const response = await api.post(ENDPOINTS.STEP_1, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        Accept: 'application/json',
+      },
+      transformRequest: (data) => data,
+    });
 
     return response.data;
   },
@@ -178,12 +193,13 @@ export const userDetailsApi = {
   verifyPendingOtp: async (
     payload:
       | {
-        otp: string;
-        [key: string]: any;
-      }
+          otp: string;
+          [key: string]: any;
+        }
       | string
   ) => {
-    const otpValue = typeof payload === 'string' ? payload.trim() : String(payload?.otp || '').trim();
+    const otpValue =
+      typeof payload === 'string' ? payload.trim() : String(payload?.otp || '').trim();
     // Payload strictly { "otp": "946542" } as expected by /api/pending-club-owner/verify-otp
     const body = { otp: otpValue };
     console.log('📡 [verifyPendingOtp] Payload:', body);
@@ -227,7 +243,6 @@ export const userDetailsApi = {
       services: data.services,
       facilities: data.facilities,
       weekdayScheduling: data.weekdayScheduling,
-
     };
     const response = await api.post(ENDPOINTS.STEP_4, payload);
     return response.data;
@@ -296,14 +311,20 @@ export const userDetailsApi = {
       try {
         const response = await api.get(ENDPOINTS.MY_DOCUMENTS);
         if (response.data) {
-          const list = response.data?.documents || response.data?.data || (Array.isArray(response.data) ? response.data : []);
+          const list =
+            response.data?.documents ||
+            response.data?.data ||
+            (Array.isArray(response.data) ? response.data : []);
           if (Array.isArray(list) && list.length > 0) {
             return response.data;
           }
           result = response.data;
         }
       } catch (e: any) {
-        console.warn('MY_DOCUMENTS endpoint error, checking pending documents fallback:', e?.response?.status || e?.message);
+        console.warn(
+          'MY_DOCUMENTS endpoint error, checking pending documents fallback:',
+          e?.response?.status || e?.message
+        );
       }
     }
 
@@ -311,14 +332,20 @@ export const userDetailsApi = {
     try {
       const response = await api.get(ENDPOINTS.Get);
       if (response.data) {
-        const list = response.data?.documents || response.data?.data || (Array.isArray(response.data) ? response.data : []);
+        const list =
+          response.data?.documents ||
+          response.data?.data ||
+          (Array.isArray(response.data) ? response.data : []);
         if (Array.isArray(list) && list.length > 0) {
           return response.data;
         }
         if (!result) result = response.data;
       }
     } catch (e: any) {
-      console.warn('ENDPOINTS.Get (/api/pending-club-owner/documents) error:', e?.response?.status || e?.message);
+      console.warn(
+        'ENDPOINTS.Get (/api/pending-club-owner/documents) error:',
+        e?.response?.status || e?.message
+      );
     }
 
     // Fallback: check if GET_ONBOARDING_STATUS has documents embedded
@@ -326,20 +353,19 @@ export const userDetailsApi = {
       const meRes = await api.get(ENDPOINTS.GET_ONBOARDING_STATUS);
       const meData = meRes.data?.details || meRes.data?.data || meRes.data || {};
       const embeddedDocs =
-        meData?.documents ||
-        meData?.governmentDocuments ||
-        meData?.govtDocs ||
-        meData?.docs ||
-        [];
+        meData?.documents || meData?.governmentDocuments || meData?.govtDocs || meData?.docs || [];
       if (Array.isArray(embeddedDocs) && embeddedDocs.length > 0) {
         return { documents: embeddedDocs };
       }
-    } catch (e) { }
+    } catch (e) {}
 
     return result || [];
   },
 
-  uploadSingleClubPhoto: async (data: { file: { uri: string; name?: string; type?: string }; imageInfo: string }) => {
+  uploadSingleClubPhoto: async (data: {
+    file: { uri: string; name?: string; type?: string };
+    imageInfo: string;
+  }) => {
     const formData = new FormData();
     formData.append('image', {
       uri: data.file.uri,
@@ -382,7 +408,10 @@ export const userDetailsApi = {
         result = response.data;
       }
     } catch (e: any) {
-      console.log('GET_CLUB_PHOTOS endpoint error, trying fallbacks:', e?.response?.status || e?.message);
+      console.log(
+        'GET_CLUB_PHOTOS endpoint error, trying fallbacks:',
+        e?.response?.status || e?.message
+      );
     }
 
     // 2. Fallback: try MY_CLUB_OWNER (/api/club-owner/me) for approved / verified owners
@@ -436,7 +465,12 @@ export const userDetailsApi = {
           const uId = o?.user?.id || o?.userId || o?.user_id;
           const uEmail = o?.email || o?.user?.email;
           if (currentUserId && uId && String(uId) === String(currentUserId)) return true;
-          if (currentUserEmail && uEmail && String(uEmail).toLowerCase() === String(currentUserEmail).toLowerCase()) return true;
+          if (
+            currentUserEmail &&
+            uEmail &&
+            String(uEmail).toLowerCase() === String(currentUserEmail).toLowerCase()
+          )
+            return true;
           return false;
         });
 
@@ -474,7 +508,10 @@ export const userDetailsApi = {
   },
 
   /** POST /api/club-photos (multipart) → { message, data: { id, documentId, imageInfo, fileUrl } } */
-  uploadClubPhoto: async (data: { file: { uri: string; name?: string; type?: string }; imageInfo: string }) => {
+  uploadClubPhoto: async (data: {
+    file: { uri: string; name?: string; type?: string };
+    imageInfo: string;
+  }) => {
     const formData = new FormData();
     formData.append('image', {
       uri: data.file.uri,
@@ -516,7 +553,9 @@ export const userDetailsApi = {
         });
         return response.data;
       } catch (error: any) {
-        console.warn(`PUT ${ENDPOINTS.CLUB_OWNERS}/${id} failed (${error?.response?.status}), trying fallbacks...`);
+        console.warn(
+          `PUT ${ENDPOINTS.CLUB_OWNERS}/${id} failed (${error?.response?.status}), trying fallbacks...`
+        );
       }
     }
 
@@ -607,20 +646,29 @@ export const userDetailsApi = {
         try {
           const currentUser = useAuthStore.getState().user;
           if (currentUser) {
-            useAuthStore.getState().setUser({
-              ...currentUser,
-              clubOwnerDetail: {
-                ...(currentUser.clubOwnerDetail || {}),
-                ...ownerData,
-              },
-            }, true).catch(() => { });
+            useAuthStore
+              .getState()
+              .setUser(
+                {
+                  ...currentUser,
+                  clubOwnerDetail: {
+                    ...(currentUser.clubOwnerDetail || {}),
+                    ...ownerData,
+                  },
+                },
+                true
+              )
+              .catch(() => {});
           }
-        } catch (e) { }
+        } catch (e) {}
 
         return ownerData;
       }
     } catch (e: any) {
-      console.log('Error fetching MY_CLUB_OWNER (/api/club-owner/me):', e?.response?.status || e?.message);
+      console.log(
+        'Error fetching MY_CLUB_OWNER (/api/club-owner/me):',
+        e?.response?.status || e?.message
+      );
     }
     return null;
   },

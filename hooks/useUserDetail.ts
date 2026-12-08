@@ -11,9 +11,7 @@ export type UseClubOwnerMeOptions = Omit<UseQueryOptions<any, Error>, 'queryKey'
 
 export const useClubOwnerMe = (optionsOrEnabled: boolean | UseClubOwnerMeOptions = true) => {
   const options: UseClubOwnerMeOptions =
-    typeof optionsOrEnabled === 'boolean'
-      ? { enabled: optionsOrEnabled }
-      : optionsOrEnabled || {};
+    typeof optionsOrEnabled === 'boolean' ? { enabled: optionsOrEnabled } : optionsOrEnabled || {};
   const { user } = useAuthStore();
   const userKey = user?.id || user?.email || 'guest';
 
@@ -87,15 +85,15 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
       // 2. Fetch from backend API
       try {
         const res = await userDetailsApi.getDocuments(isApprovedOwner);
-        const list =
-          res?.documents ||
-          res?.data ||
-          res?.docs ||
-          (Array.isArray(res) ? res : []);
+        const list = res?.documents || res?.data || res?.docs || (Array.isArray(res) ? res : []);
 
         if (Array.isArray(list) && list.length > 0) {
-          AsyncStorage.setItem(`@club_owner_user_documents_${userKey}`, JSON.stringify(res)).catch(console.log);
-          AsyncStorage.setItem(`@onboarding_documents_cache_${userKey}`, JSON.stringify(res)).catch(console.log);
+          AsyncStorage.setItem(`@club_owner_user_documents_${userKey}`, JSON.stringify(res)).catch(
+            console.log
+          );
+          AsyncStorage.setItem(`@onboarding_documents_cache_${userKey}`, JSON.stringify(res)).catch(
+            console.log
+          );
           return res;
         }
       } catch (err) {
@@ -126,10 +124,7 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
     onError: (error: any) => {
       const errData = error?.response?.data;
       const errMsg =
-        errData?.error?.message ||
-        errData?.message ||
-        error?.message ||
-        'Something went wrong';
+        errData?.error?.message || errData?.message || error?.message || 'Something went wrong';
       console.error('submitStep1 error:', error?.response?.status, errData || error?.message);
       Toast.show({
         type: 'error',
@@ -206,14 +201,15 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
 
       // Directly update TanStack Query cache with the uploaded document
       const docsKey = ['club-owner-docs', userKey, isApprovedOwner];
-      const newDoc = res?.data || res?.document || {
-        id: res?.id || `doc_${Date.now()}`,
-        documentName: variables?.name,
-        name: variables?.name,
-        fileUrl: variables?.file?.uri,
-        url: variables?.file?.uri,
-        createdAt: new Date().toISOString(),
-      };
+      const newDoc = res?.data ||
+        res?.document || {
+          id: res?.id || `doc_${Date.now()}`,
+          documentName: variables?.name,
+          name: variables?.name,
+          fileUrl: variables?.file?.uri,
+          url: variables?.file?.uri,
+          createdAt: new Date().toISOString(),
+        };
 
       queryClient.setQueryData(docsKey, (old: any) => {
         if (!old) return [newDoc];
@@ -235,15 +231,10 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
             if (saved) {
               try {
                 const parsed = JSON.parse(saved);
-                list = Array.isArray(parsed)
-                  ? parsed
-                  : parsed?.documents || parsed?.data || [];
+                list = Array.isArray(parsed) ? parsed : parsed?.documents || parsed?.data || [];
               } catch (e) {}
             }
-            AsyncStorage.setItem(
-              storageKey,
-              JSON.stringify([newDoc, ...list])
-            ).catch(console.log);
+            AsyncStorage.setItem(storageKey, JSON.stringify([newDoc, ...list])).catch(console.log);
           })
           .catch(console.log);
       };
@@ -301,8 +292,12 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
           (Array.isArray(res) ? res : []);
 
         if (Array.isArray(list) && list.length > 0) {
-          AsyncStorage.setItem(`@club_photos_cache_${userKey}`, JSON.stringify(list)).catch(console.log);
-          AsyncStorage.setItem(`@onboarding_photos_cache_${userKey}`, JSON.stringify(list)).catch(console.log);
+          AsyncStorage.setItem(`@club_photos_cache_${userKey}`, JSON.stringify(list)).catch(
+            console.log
+          );
+          AsyncStorage.setItem(`@onboarding_photos_cache_${userKey}`, JSON.stringify(list)).catch(
+            console.log
+          );
           return { ...res, photos: list };
         }
       } catch (err) {
@@ -323,8 +318,10 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
   });
 
   const uploadSingleClubPhoto = useMutation({
-    mutationFn: (data: { file: { uri: string; name?: string; type?: string }; imageInfo: string }) =>
-      userDetailsApi.uploadSingleClubPhoto(data),
+    mutationFn: (data: {
+      file: { uri: string; name?: string; type?: string };
+      imageInfo: string;
+    }) => userDetailsApi.uploadSingleClubPhoto(data),
     onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['pending-club-photos'] });
       queryClient.invalidateQueries({ queryKey: ['club-owner-me'] });
@@ -373,7 +370,10 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
                 list = Array.isArray(parsed) ? parsed : parsed?.photos || [];
               } catch (e) {}
             }
-            const updated = [newPhotoItem, ...list.filter((p: any) => String(p.documentId) !== String(newPhotoItem.documentId))];
+            const updated = [
+              newPhotoItem,
+              ...list.filter((p: any) => String(p.documentId) !== String(newPhotoItem.documentId)),
+            ];
             AsyncStorage.setItem(key, JSON.stringify(updated)).catch(console.log);
           })
           .catch(console.log);
@@ -412,7 +412,11 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
               try {
                 const parsed = JSON.parse(saved);
                 const list = Array.isArray(parsed) ? parsed : parsed?.photos || [];
-                const filtered = list.filter((p: any) => String(p.documentId) !== String(documentId) && String(p.id) !== String(documentId));
+                const filtered = list.filter(
+                  (p: any) =>
+                    String(p.documentId) !== String(documentId) &&
+                    String(p.id) !== String(documentId)
+                );
                 AsyncStorage.setItem(key, JSON.stringify(filtered)).catch(console.log);
               } catch (e) {}
             }
@@ -460,8 +464,10 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
   });
 
   const uploadMyClubPhoto = useMutation({
-    mutationFn: (data: { file: { uri: string; name?: string; type?: string }; imageInfo: string }) =>
-      userDetailsApi.uploadClubPhoto(data),
+    mutationFn: (data: {
+      file: { uri: string; name?: string; type?: string };
+      imageInfo: string;
+    }) => userDetailsApi.uploadClubPhoto(data),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['my-club-photos'] });
       Toast.show({

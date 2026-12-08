@@ -11,7 +11,7 @@ import OnBoarding4_List from '@/components/screen/OnBoarding4_List';
 import OnBoarding5 from '@/components/screen/OnBoarding5';
 import { KeyboardAwareScrollView } from '@pietile-native-kit/keyboard-aware-scrollview';
 import { router } from 'expo-router';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { TouchableOpacity, View, Text, ActivityIndicator, BackHandler } from 'react-native';
 import { useUserDetail } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -58,8 +58,8 @@ export default function OnBoardingStep() {
   };
 
   // --- 1. Centralized Parent State ---
-  const [formData, setFormData] = useState<any>({});
-  const [isDataSynced, setIsDataSynced] = useState(false);
+  const [formOverrides, setFormOverrides] = useState<any>({});
+  const isDataSyncedRef = useRef(false);
   const [isScrollEnabled, setIsScrollEnabled] = useState(true);
 
   const onboarding1Ref = useRef<any>(null);
@@ -82,6 +82,11 @@ export default function OnBoardingStep() {
     confirmOnboarding,
   } = useUserDetail();
 
+  const formData = useMemo(
+    () => ({ ...(profileStatus || {}), ...formOverrides }),
+    [profileStatus, formOverrides]
+  );
+
   const isLoading =
     isStepSaving ||
     submitStep1.isPending ||
@@ -92,43 +97,80 @@ export default function OnBoardingStep() {
     confirmDocs.isPending ||
     confirmOnboarding.isPending;
 
-  // --- 2. Sync Global State with API Once ---
+  // --- 2. Check Verification Status & Sync Initial Step with API / Draft Once ---
   useEffect(() => {
-    if (!profileStatus) return;
+    if (!user || !profileStatus || isDataSyncedRef.current) return;
 
-    if (!isDataSynced) {
-      setFormData(profileStatus);
-      setIsDataSynced(true);
+    const { status, isApprovedOwner } = profileStatus;
 
-      const loadSavedProgress = async () => {
-        try {
-          const savedStep = await AsyncStorage.getItem(`@onboarding_current_step_${user?.id}`);
-          const savedSubStep = await AsyncStorage.getItem(`@onboarding_current_substep_${user?.id}`);
+    const verificationStatus =
+      profileStatus.verification_status ||
+      profileStatus.verificationStatus ||
+      user.verification_status;
 
-          const apiStep = profileStatus.currentStep || 1;
-          const backendMapped = mapApiStepToFrontend(apiStep);
-
-          if (savedStep) {
-            const parsedStep = parseInt(savedStep);
-            const parsedSubStep = savedSubStep ? parseInt(savedSubStep) : 1;
-            const savedApiVal = mapFrontendToApiStep(parsedStep, parsedSubStep);
-
-            if (savedApiVal >= apiStep && parsedStep <= 5) {
-              setStep(parsedStep);
-              setSubStep(parsedSubStep);
-              return;
-            }
-          }
-
-          setStep(backendMapped.step);
-          setSubStep(backendMapped.subStep);
-        } catch (e) {
-          console.log('Error loading onboarding progress', e);
-        }
-      };
-
-      loadSavedProgress();
+    // 1. Approved status -> Home Page (tabs)
+    if (isApprovedOwner || verificationStatus === 'approved' || status === 'approved') {
+      router.replace('/(tabs)');
+      return;
     }
+
+    // 2. Rejected status -> Reject Request Screen
+    if (verificationStatus === 'rejected' || status === 'rejected') {
+      router.replace('/RejectRequestScreen');
+      return;
+    }
+
+    // 3. In Review / Completed -> Review Status Screen
+    if (
+      status === 'in_review' ||
+      status === 'completed' ||
+      verificationStatus === 'in_review' ||
+      verificationStatus === 'completed'
+    ) {
+      router.replace('/ReviewStatusScreen');
+      return;
+    }
+
+    isDataSyncedRef.current = true;
+    let isCancelled = false;
+
+    // 4. Incomplete Onboarding (draft / pending) -> Restore latest step asynchronously
+    const loadSavedProgress = async () => {
+      const apiStep = profileStatus.currentStep || 1;
+      const backendMapped = mapApiStepToFrontend(apiStep);
+
+      try {
+        const savedStep = await AsyncStorage.getItem(`@onboarding_current_step_${user.id}`);
+        const savedSubStep = await AsyncStorage.getItem(`@onboarding_current_substep_${user.id}`);
+
+        if (isCancelled) return;
+
+        if (savedStep) {
+          const parsedStep = parseInt(savedStep, 10);
+          const parsedSubStep = savedSubStep ? parseInt(savedSubStep, 10) : 1;
+          const savedApiVal = mapFrontendToApiStep(parsedStep, parsedSubStep);
+
+          if (savedApiVal >= apiStep && parsedStep <= 5) {
+            setStep(parsedStep);
+            setSubStep(parsedSubStep);
+            return;
+          }
+        }
+      } catch (e) {
+        console.log('Error loading onboarding progress', e);
+      }
+
+      if (!isCancelled) {
+        setStep(backendMapped.step);
+        setSubStep(backendMapped.subStep);
+      }
+    };
+
+    loadSavedProgress();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [profileStatus, user]);
 
   // --- Save Onboarding Progress ---
@@ -212,51 +254,6 @@ export default function OnBoardingStep() {
     return () => subscription.remove();
   }, [step, subStep, profileStatus]);
 
-  // useEffect for status check (ONLY run if data sync has NOT happened yet!)
-  useEffect(() => {
-    if (!user) return;
-    if (!profileStatus) return;
-    if (isDataSynced) return;
-
-    const { status, isApprovedOwner } = profileStatus;
-
-    const verificationStatus =
-      profileStatus.verification_status ||
-      profileStatus.verificationStatus ||
-      user.verification_status;
-
-    // 1. Approved status -> Home Page (tabs)
-    if (isApprovedOwner || verificationStatus === 'approved' || status === 'approved') {
-      router.replace('/(tabs)');
-      return;
-    }
-
-    // 2. Rejected status -> Reject Request Screen
-    if (verificationStatus === 'rejected' || status === 'rejected') {
-      router.replace('/RejectRequestScreen');
-      return;
-    }
-
-    // 3. In Review / Completed -> Review Status Screen
-    if (
-      status === 'in_review' ||
-      status === 'completed' ||
-      verificationStatus === 'in_review' ||
-      verificationStatus === 'completed'
-    ) {
-      router.replace('/ReviewStatusScreen');
-      return;
-    }
-
-    // 4. Incomplete Onboarding (draft / pending) -> Onboarding
-    const backendMapped = mapApiStepToFrontend(profileStatus?.currentStep || 1);
-    setStep(backendMapped.step);
-    setSubStep(backendMapped.subStep);
-    setIsDataSynced(true);
-  }, [user, profileStatus, isDataSynced]);
-
-
-
   if (isFetchingStatus && !profileStatus) {
     return (
       <Container>
@@ -266,7 +263,7 @@ export default function OnBoardingStep() {
   }
 
   const updateFormData = (newData: any) => {
-    setFormData((prev: any) => ({ ...prev, ...newData }));
+    setFormOverrides((prev: any) => ({ ...prev, ...newData }));
   };
 
 

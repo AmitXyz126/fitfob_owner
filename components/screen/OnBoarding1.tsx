@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useState, forwardRef, useImperativeHandle, useEffect } from 'react';
 import {
@@ -8,6 +9,8 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -49,6 +52,7 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
 
   // Use a flag to ensure single initialization
   const [isInitialized, setIsInitialized] = useState(false);
+  const [gstWarningVisible, setGstWarningVisible] = useState(false);
 
   const getImageUriString = (val: any): string => {
     if (!val) return '';
@@ -389,87 +393,115 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
 
   // --- VALIDATION & API SUBMIT LOGIC ---
 
+  const buildValidatedStep1Payload = () => {
+    const logoToUse =
+      LogoId ||
+      (image
+        ? typeof image === 'object'
+          ? image
+          : typeof image === 'string' && (image.startsWith('file://') || image.startsWith('content://'))
+            ? { uri: image, name: `logo_${Date.now()}.jpg`, type: 'image/jpeg' }
+            : image
+        : null);
+
+    if (!image && !logoToUse) {
+      Alert.alert('Required', 'Please upload a club logo');
+      return null;
+    }
+    if (!clubName.trim()) {
+      Alert.alert('Required', 'Club Name is required');
+      return null;
+    }
+    if (!ownerName.trim()) {
+      Alert.alert('Required', 'Owner Name is required');
+      return null;
+    }
+
+    const trimmedEmail = email.trim();
+    const phoneToSubmit = formatPhoneDigits(phone.trim() || cleanAuthPhone);
+    const emailToSubmit = isEmailLocked ? realAuthEmail : trimmedEmail;
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (phoneToSubmit.length < 10) {
+      Alert.alert('Required', 'Please enter a valid 10-digit phone number.');
+      return null;
+    }
+
+    if (trimmedGst && !gstRegex.test(trimmedGst)) {
+      Alert.alert('Invalid GST Number', 'Please enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5).');
+      return null;
+    }
+
+    if (!emailToSubmit) {
+      Alert.alert('Required', 'Email Address is required.');
+      return null;
+    }
+
+    if (!emailRegex.test(emailToSubmit)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return null;
+    }
+
+    if (!effectivePhoneVerified) {
+      Alert.alert(
+        'Phone Verification Required',
+        'Please verify your phone number before proceeding.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Verify Now', onPress: () => handleSendOtp('phone') },
+        ]
+      );
+      return null;
+    }
+
+    if (!isEmailVerified) {
+      Alert.alert(
+        'Email Verification Required',
+        'Please verify your email address before proceeding.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Verify Now', onPress: () => handleSendOtp('email') },
+        ]
+      );
+      return null;
+    }
+
+    return {
+      clubName: clubName.trim(),
+      ownerName: ownerName.trim(),
+      phone: phoneToSubmit,
+      gstNumber: trimmedGst,
+      email: emailToSubmit,
+      logo: logoToUse,
+    };
+  };
+
+  const submitStep1Details = async (payload: ReturnType<typeof buildValidatedStep1Payload>) => {
+    if (!payload) return;
+    try {
+      await submitStep1.mutateAsync(payload);
+      if (onNext) onNext();
+    } catch (error: any) {
+      console.error(
+        'Error submitting step 1:',
+        error?.response?.status,
+        JSON.stringify(error?.response?.data || error?.message || error)
+      );
+    }
+  };
+
   useImperativeHandle(ref, () => ({
     handleSave: async () => {
-      const logoToUse =
-        LogoId ||
-        (image
-          ? typeof image === 'object'
-            ? image
-            : typeof image === 'string' && (image.startsWith('file://') || image.startsWith('content://'))
-              ? { uri: image, name: `logo_${Date.now()}.jpg`, type: 'image/jpeg' }
-              : image
-          : null);
+      const payload = buildValidatedStep1Payload();
+      if (!payload) return;
 
-      if (!image && !logoToUse) return Alert.alert('Required', 'Please upload a club logo');
-      if (!clubName.trim()) return Alert.alert('Required', 'Club Name is required');
-      if (!ownerName.trim()) return Alert.alert('Required', 'Owner Name is required');
-
-      const trimmedEmail = email.trim();
-      const phoneToSubmit = formatPhoneDigits(phone.trim() || cleanAuthPhone);
-      const emailToSubmit = isEmailLocked ? realAuthEmail : trimmedEmail;
-
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-      if (phoneToSubmit.length < 10) {
-        return Alert.alert('Required', 'Please enter a valid 10-digit phone number.');
-      }
-
-      if (trimmedGst && !gstRegex.test(trimmedGst)) {
-        return Alert.alert('Invalid GST Number', 'Please enter a valid 15-character GSTIN (e.g. 22AAAAA0000A1Z5).');
-      }
-
-      if (!emailToSubmit) {
-        return Alert.alert('Required', 'Email Address is required.');
-      }
-
-      if (!emailRegex.test(emailToSubmit)) {
-        return Alert.alert('Invalid Email', 'Please enter a valid email address.');
-      }
-
-      if (!effectivePhoneVerified) {
-        Alert.alert(
-          'Phone Verification Required',
-          'Please verify your phone number before proceeding.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Verify Now', onPress: () => handleSendOtp('phone') },
-          ]
-        );
+      if (!trimmedGst) {
+        setGstWarningVisible(true);
         return;
       }
 
-      if (!isEmailVerified) {
-        Alert.alert(
-          'Email Verification Required',
-          'Please verify your email address before proceeding.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Verify Now', onPress: () => handleSendOtp('email') },
-          ]
-        );
-        return;
-      }
-
-      const payload = {
-        clubName: clubName.trim(),
-        ownerName: ownerName.trim(),
-        phone: phoneToSubmit,
-        gstNumber: trimmedGst,
-        email: emailToSubmit,
-        logo: logoToUse,
-      };
-
-      try {
-        await submitStep1.mutateAsync(payload);
-        if (onNext) onNext();
-      } catch (error: any) {
-        console.error(
-          'Error submitting step 1:',
-          error?.response?.status,
-          JSON.stringify(error?.response?.data || error?.message || error)
-        );
-      }
+      await submitStep1Details(payload);
     },
     getFormData: () => ({
       clubName,
@@ -623,7 +655,6 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
           </View>
         </View>
 
-        {/* GST NUMBER FIELD */}
         <View>
           <View className="mb-2 ml-1 mt-4 flex-row items-center justify-between">
             <Text className="font-medium text-[13px] text-slate-500">GST Number</Text>
@@ -728,6 +759,54 @@ const OnBoarding1 = forwardRef(({ initialData, onNext, onValidationChange }: any
           }
         }}
       />
+
+      {/* GST MISSING WARNING POPUP */}
+      <Modal
+        visible={gstWarningVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setGstWarningVisible(false)}>
+        <Pressable
+          onPress={() => setGstWarningVisible(false)}
+          className="flex-1 items-center justify-center bg-black/50 px-6">
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <View className="mb-4 items-center">
+              <View className="mb-3 h-14 w-14 items-center justify-center rounded-full border border-amber-200 bg-amber-50">
+                <Ionicons name="warning" size={28} color="#D97706" />
+              </View>
+              <Text className="text-center text-lg font-bold text-slate-900">
+                GST Number Not Added
+              </Text>
+              <Text className="mt-2 text-center text-[13.5px] leading-5 text-slate-600">
+                If you proceed without filling in your GST Number, FitFob will charge GST from the user.
+              </Text>
+            </View>
+
+            <View className="mt-2 flex-row gap-3">
+              <TouchableOpacity
+                onPress={() => setGstWarningVisible(false)}
+                activeOpacity={0.8}
+                className="flex-1 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 py-3.5">
+                <Text className="text-[14px] font-bold text-slate-700">Add GST</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  setGstWarningVisible(false);
+                  const payload = buildValidatedStep1Payload();
+                  await submitStep1Details(payload);
+                }}
+                disabled={isSubmitting}
+                activeOpacity={0.85}
+                className="flex-1 items-center justify-center rounded-xl bg-[#F6163C] py-3.5">
+                <Text className="text-[14px] font-bold text-white">Continue</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 });
