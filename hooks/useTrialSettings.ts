@@ -1,9 +1,13 @@
 import { useMemo, useCallback, useState, useRef, useEffect } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import { useQuery, useMutation, useQueryClient, UseQueryOptions } from '@tanstack/react-query';
 import { trialApi, TrialSettingsResponse, UpdateTrialSettingsPayload } from '@/api/trialApi';
 import Toast from 'react-native-toast-message';
 
 const SLOT_UPDATE_DEBOUNCE_MS = 3000;
+
+// Shared in-flight save promise so a subsequent GET waits for any pending PUT to finish on the server
+let inFlightSavePromise: Promise<any> | null = null;
 
 interface MutationInput extends UpdateTrialSettingsPayload {
   reqId: number;
@@ -31,8 +35,18 @@ export const useTrialSettings = (options?: UseTrialSettingsOptions) => {
 
   const query = useQuery<TrialSettingsResponse>({
     queryKey: ['trial-settings'],
-    queryFn: trialApi.getTrialSettings,
-    staleTime: 10 * 1000,
+    queryFn: async () => {
+      if (inFlightSavePromise) {
+        try {
+          await inFlightSavePromise;
+        } catch {
+          // Ignore save failure here; proceed to fetch latest server state
+        }
+      }
+      return trialApi.getTrialSettings();
+    },
+    staleTime: 0,
+    refetchOnMount: 'always',
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -135,7 +149,17 @@ export const useTrialSettings = (options?: UseTrialSettingsOptions) => {
   const minLimit = todayTrials.length;
 
   const updateMutation = useMutation({
-    mutationFn: ({ reqId: _reqId, ...payload }: MutationInput) => trialApi.updateTrialSettings(payload),
+    mutationFn: async ({ reqId: _reqId, ...payload }: MutationInput) => {
+      const savePromise = trialApi.updateTrialSettings(payload);
+      inFlightSavePromise = savePromise;
+      try {
+        return await savePromise;
+      } finally {
+        if (inFlightSavePromise === savePromise) {
+          inFlightSavePromise = null;
+        }
+      }
+    },
     onMutate: async (newPayload: MutationInput) => {
       setIsSavingMutation(true);
       // Cancel outgoing refetches to avoid overwriting optimistic update
@@ -286,25 +310,91 @@ export const useTrialSettings = (options?: UseTrialSettingsOptions) => {
     [updateMutation]
   );
 
-  // Flush any unsaved debounced slot changes if the user navigates away before 3s
+  // Flush any unsaved debounced changes immediately (on Back, blur, unmount, or app background)
+  const flushPendingUpdate = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
+    const pending = pendingPayloadRef.current;
+    if (!pending) return;
+
+    pendingPayloadRef.current = null;
+    setHasPendingChanges(false);
+
+    // Update React Query cache immediately so re-entering the screen never flashes the old count
+    queryClient.setQueryData<TrialSettingsResponse>(['trial-settings'], (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        isTrialEnabled: pending.isTrialEnabled,
+        dailyTrialLimit: pending.dailyTrialLimit,
+      };
+    });
+
+    const reqId = ++requestSeqRef.current;
+    const savePromise = trialApi
+      .updateTrialSettings(pending)
+      .then((updatedData) => {
+        queryClient.setQueryData<TrialSettingsResponse>(['trial-settings'], (old) => {
+          if (!old) return updatedData;
+          return {
+            ...old,
+            isTrialEnabled: updatedData.isTrialEnabled,
+            dailyTrialLimit: updatedData.dailyTrialLimit,
+            monthlyLeads: updatedData.monthlyLeads ?? old.monthlyLeads,
+            freeLeadsThisMonth: updatedData.freeLeadsThisMonth ?? old.freeLeadsThisMonth,
+            todayTrials: updatedData.todayTrials ?? old.todayTrials,
+            tomorrowTrials: updatedData.tomorrowTrials ?? old.tomorrowTrials,
+            trials:
+              Array.isArray(updatedData.trials) && updatedData.trials.length > 0
+                ? updatedData.trials
+                : old.trials,
+          };
+        });
+        if (reqId === requestSeqRef.current) {
+          serverEnabledRef.current = updatedData.isTrialEnabled;
+          serverLimitRef.current = updatedData.dailyTrialLimit;
+          latestEnabledRef.current = updatedData.isTrialEnabled;
+          latestLimitRef.current = updatedData.dailyTrialLimit;
+        }
+        return updatedData;
+      })
+      .catch((err: any) => {
+        Toast.show({
+          type: 'error',
+          text1: 'Failed to update settings',
+          text2: err?.response?.data?.message || err?.message || 'Please try again',
+        });
+      })
+      .finally(() => {
+        if (inFlightSavePromise === savePromise) {
+          inFlightSavePromise = null;
+        }
+      });
+
+    inFlightSavePromise = savePromise;
+  }, [queryClient]);
+
+  // Flush pending changes when app moves to background/inactive (user switches/closes app)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        flushPendingUpdate();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [flushPendingUpdate]);
+
+  // Flush any unsaved debounced slot changes if the hook unmounts before 3s
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      const pending = pendingPayloadRef.current;
-      if (pending) {
-        pendingPayloadRef.current = null;
-        trialApi
-          .updateTrialSettings(pending)
-          .then(() => {
-            queryClient.invalidateQueries({ queryKey: ['trial-settings'] });
-          })
-          .catch(() => {});
-      }
+      flushPendingUpdate();
     };
-  }, [queryClient]);
+  }, [flushPendingUpdate]);
 
   const toggleTrialEnabled = useCallback(() => {
     const nextVal = !latestEnabledRef.current;
@@ -353,6 +443,7 @@ export const useTrialSettings = (options?: UseTrialSettingsOptions) => {
     toggleTrialEnabled,
     incrementLimit,
     decrementLimit,
+    flushPendingUpdate,
     hasPendingChanges,
     isLoading: query.isLoading,
     isRefetching: query.isRefetching,

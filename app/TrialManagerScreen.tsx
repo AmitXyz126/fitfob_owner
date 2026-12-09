@@ -38,6 +38,7 @@ export default function TrialManagerScreen() {
     toggleTrialEnabled,
     incrementLimit,
     decrementLimit,
+    flushPendingUpdate,
     hasPendingChanges,
     isLoading,
     isRefetching,
@@ -52,7 +53,7 @@ export default function TrialManagerScreen() {
     canAutoRefetchRef.current = !hasPendingChanges && !isUpdating;
   }, [hasPendingChanges, isUpdating]);
 
-  // Track focus and silently refetch when returning to Trial Manager screen
+  // Track focus, refetch on return, and flush any unsaved slot changes immediately when leaving/blurring
   useFocusEffect(
     useCallback(() => {
       setIsScreenFocused(true);
@@ -63,8 +64,9 @@ export default function TrialManagerScreen() {
       }
       return () => {
         setIsScreenFocused(false);
+        flushPendingUpdate();
       };
-    }, [refetch])
+    }, [refetch, flushPendingUpdate])
   );
 
   const handleScanPress = (item?: TrialItem) => {
@@ -89,7 +91,10 @@ export default function TrialManagerScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() => router.back()}
+          onPress={() => {
+            flushPendingUpdate();
+            router.back();
+          }}
           style={styles.backButton}>
           <Ionicons name="chevron-back" size={24} color="#0F172A" />
         </TouchableOpacity>
