@@ -208,7 +208,7 @@ export default function VerificationStatusScreen() {
     'owner@fitfob.com';
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       {/* Gym Assets Confetti Blast Overlay */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none" className="z-50 items-center justify-center">
         {particles.map((p) => {

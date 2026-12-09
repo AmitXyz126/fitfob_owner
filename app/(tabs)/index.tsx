@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, Image, TouchableOpacity, Platform, Modal, StyleSheet, Pressable, ScrollView, RefreshControl } from 'react-native';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -401,7 +402,7 @@ const HomeScreen = () => {
     'Fitfob fitness Club';
 
   return (
-    <Container style={{ paddingBottom: 0 }}>
+    <Container safeBottom={false} style={{ paddingBottom: 0 }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -648,11 +649,14 @@ const HomeScreen = () => {
         visible={Boolean(selectedMember)}
         transparent
         animationType="slide"
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setSelectedMember(null)}>
         <View style={styles.modalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedMember(null)} />
           {selectedMember && (
-            <View style={styles.bottomSheet}>
+            <View style={[styles.bottomSheet, { paddingBottom: 0 }]}>
               {/* Drag handle */}
               <View style={styles.dragHandle} />
 
@@ -738,6 +742,7 @@ const HomeScreen = () => {
                     <Text style={styles.primaryBtnText}>Done</Text>
                   </TouchableOpacity>
                 </View>
+                <BottomSafeSpacer extraBottom={24} />
               </View>
             </View>
           )}

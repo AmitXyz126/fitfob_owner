@@ -10,7 +10,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 
 interface TrialDatePickerModalProps {
   visible: boolean;
@@ -27,8 +27,6 @@ export const TrialDatePickerModal: React.FC<TrialDatePickerModalProps> = ({
   onSelectDate,
   datesWithGuests = [],
 }) => {
-  const insets = useSafeAreaInsets();
-
   const [activeDate, setActiveDate] = useState<string>(selectedDate);
   const [viewDate, setViewDate] = useState<Date>(() => {
     const d = new Date(selectedDate);
@@ -142,6 +140,9 @@ export const TrialDatePickerModal: React.FC<TrialDatePickerModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}>
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.overlay}>
@@ -149,7 +150,7 @@ export const TrialDatePickerModal: React.FC<TrialDatePickerModalProps> = ({
             <View
               style={[
                 styles.sheetContainer,
-                { paddingBottom: Math.max(insets.bottom + 12, 24) },
+                { paddingBottom: 0 },
               ]}>
               {/* Top Handle Indicator */}
               <View style={styles.handleBar} />
@@ -260,6 +261,7 @@ export const TrialDatePickerModal: React.FC<TrialDatePickerModalProps> = ({
                   {formattedSelectedButtonText}
                 </Text>
               </TouchableOpacity>
+              <BottomSafeSpacer extraBottom={24} />
             </View>
           </TouchableWithoutFeedback>
         </View>

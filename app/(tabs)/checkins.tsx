@@ -579,7 +579,7 @@ export default function CheckinsScreen() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Container style={{ backgroundColor: '#FAF9FC', overflow: 'hidden' }}>
+      <Container safeBottom={false} style={{ backgroundColor: '#FAF9FC', overflow: 'hidden' }}>
         {/* HIGH-LEVEL ANIMATED BACKGROUND MESH & ORBS */}
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {/* Orb 1: Top-Left Glowing Red Mesh Blob */}

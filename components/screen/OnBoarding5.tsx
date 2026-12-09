@@ -15,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useUserDetail } from '@/hooks/useUserDetail';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import Toast from 'react-native-toast-message';
 import { LinearGradient } from 'expo-linear-gradient';
 import GymLoader from '@/components/GymLoader';
@@ -139,7 +139,6 @@ const normalizePhotoUrl = (item: any): string => {
 };
 
 const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
-  const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
   const userKey = user?.id || user?.email || 'guest';
   const CACHE_KEY = `@club_photos_cache_${userKey}`;
@@ -874,7 +873,9 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
         visible={uploadModalVisible}
         transparent={true}
         animationType="slide"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={() => {
           if (!isUploading) setUploadModalVisible(false);
         }}>
@@ -883,7 +884,7 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
           className="flex-1 justify-end bg-black/60">
           <View
             className="rounded-t-[32px] bg-white px-6 pt-6 max-h-[92%]"
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+            style={{ paddingBottom: 0 }}>
             {/* Modal Header */}
             <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
               <View>
@@ -1104,6 +1105,7 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
                 </View>
               </TouchableOpacity>
             </ScrollView>
+            <BottomSafeSpacer extraBottom={20} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

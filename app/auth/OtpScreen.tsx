@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
+import { AnimatedOtpBox } from '@/components/AnimatedOtpBox';
 import { KeyboardAwareScrollView } from '@pietile-native-kit/keyboard-aware-scrollview';
 import { useVerifyOtp, useResendOtp } from '@/hooks/useAuth';
 import Toast from 'react-native-toast-message';
@@ -20,6 +21,7 @@ export default function OtpScreen() {
 
   const [timer, setTimer] = useState(60);
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [waveTrigger, setWaveTrigger] = useState(0);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
   // Timer logic
@@ -32,6 +34,7 @@ export default function OtpScreen() {
 
   const handleChange = (text: string, index: number) => {
     const cleanText = text.replace(/[^0-9]/g, '');
+    const wasComplete = otp.every((digit) => digit !== '');
 
     if (cleanText.length > 1) {
       const pastedOtp = cleanText.split('').slice(0, 6);
@@ -40,6 +43,9 @@ export default function OtpScreen() {
         if (index + i < 6) newOtp[index + i] = char;
       });
       setOtp(newOtp);
+      if (newOtp.every((digit) => digit !== '')) {
+        setWaveTrigger((c) => c + 1);
+      }
       const nextFocus = Math.min(index + pastedOtp.length - 1, 5);
       inputRefs.current[nextFocus]?.focus();
       return;
@@ -49,6 +55,10 @@ export default function OtpScreen() {
     const newOtp = [...otp];
     newOtp[index] = cleanText.slice(-1);
     setOtp(newOtp);
+
+    if (!wasComplete && newOtp.every((digit) => digit !== '')) {
+      setWaveTrigger((c) => c + 1);
+    }
 
     // Auto-focus next box
     if (cleanText.length !== 0 && index < 5) {
@@ -213,12 +223,15 @@ export default function OtpScreen() {
           {/* OTP Inputs */}
           <View className="mt-10 flex-row justify-between px-2">
             {otp.map((digit, index) => (
-              <TextInput
+              <AnimatedOtpBox
                 key={index}
-                ref={(ref) => {
+                index={index}
+                digit={digit}
+                waveTrigger={waveTrigger}
+                inputRef={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
-                className={`h-14 w-12 rounded-lg border text-center font-bold text-xl text-slate-900 ${
+                boxClassName={`h-14 w-12 rounded-lg border bg-white ${
                   digit ? 'border-[#F6163C]' : 'border-slate-200'
                 }`}
                 keyboardType="number-pad"
@@ -228,10 +241,7 @@ export default function OtpScreen() {
                 onKeyPress={(e) => handleKeyPress(e, index)}
                 autoFocus={index === 0}
                 editable={!isPending && !isResending}
-                
-                
               />
-
             ))}
           </View>
 

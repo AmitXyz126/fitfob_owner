@@ -95,7 +95,7 @@ export default function ChatScreen() {
   };
 
   return (
-    <Container style={{ flex: 1, backgroundColor: '#FFF' }}>
+    <Container safeBottom={false} style={{ flex: 1, backgroundColor: '#FFF' }}>
       {/* Header */}
       <View className="flex-row items-center justify-between py-3">
         <TouchableOpacity
@@ -145,7 +145,7 @@ export default function ChatScreen() {
         {/* Input Area */}
         <View 
           style={{ 
-            paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
+            paddingBottom: Math.max(insets.bottom + 8, 12),
             backgroundColor: '#FFF'
           }}
         >

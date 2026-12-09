@@ -793,7 +793,7 @@ export default function ClubTimingsScreen() {
     activePicker?.dayKey === 'everyday' && activePicker?.type === 'closeTime';
 
   return (
-    <Container style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <Container safeBottom={false} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <GymLoader visible={isSaving || updateClubOwner.isPending} />
 
       {/* HEADER */}

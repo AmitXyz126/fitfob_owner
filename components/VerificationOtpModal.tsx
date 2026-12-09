@@ -11,7 +11,8 @@ import {
   Keyboard,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
+import { AnimatedOtpBox } from '@/components/AnimatedOtpBox';
 import Toast from 'react-native-toast-message';
 import api from '@/api/apiInstance';
 import { ENDPOINTS } from '@/api/endpoint';
@@ -36,8 +37,8 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
   verifyEndpoint,
   resendEndpoint,
 }) => {
-  const insets = useSafeAreaInsets();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [waveTrigger, setWaveTrigger] = useState(0);
   const [timer, setTimer] = useState(120);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -80,6 +81,7 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
   const handleChange = (text: string, index: number) => {
     setErrorMessage('');
     const cleanText = text.replace(/[^0-9]/g, '');
+    const wasComplete = otp.every((d) => d !== '');
 
     // Handle full OTP paste
     if (cleanText.length > 1) {
@@ -89,6 +91,9 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
         if (index + i < 6) newOtp[index + i] = char;
       });
       setOtp(newOtp);
+      if (newOtp.every((d) => d !== '')) {
+        setWaveTrigger((c) => c + 1);
+      }
       const nextFocus = Math.min(index + pastedOtp.length - 1, 5);
       inputRefs.current[nextFocus]?.focus();
       return;
@@ -97,6 +102,10 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
     const newOtp = [...otp];
     newOtp[index] = cleanText.slice(-1);
     setOtp(newOtp);
+
+    if (!wasComplete && newOtp.every((d) => d !== '')) {
+      setWaveTrigger((c) => c + 1);
+    }
 
     if (cleanText.length !== 0 && index < 5) {
       inputRefs.current[index + 1]?.focus();
@@ -221,7 +230,9 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
       visible={visible}
       transparent
       animationType="slide"
+      presentationStyle="overFullScreen"
       statusBarTranslucent={true}
+      navigationBarTranslucent={true}
       onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -248,7 +259,7 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
             borderTopRightRadius: 28,
             paddingHorizontal: 20,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom, 16) + 12,
+            paddingBottom: 0,
             shadowColor: '#000',
             shadowOffset: { width: 0, height: -4 },
             shadowOpacity: 0.15,
@@ -295,23 +306,26 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
           {/* OTP Input Boxes */}
           <View className="my-4 flex-row justify-between px-1">
             {otp.map((digit, index) => (
-              <TextInput
+              <AnimatedOtpBox
                 key={index}
-                ref={(ref) => {
+                index={index}
+                digit={digit}
+                waveTrigger={waveTrigger}
+                inputRef={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
+                boxClassName={`h-12 w-11 rounded-xl border ${
+                  digit
+                    ? 'border-[#F6163C] bg-red-50/30'
+                    : 'border-slate-200 bg-slate-50'
+                }`}
+                keyboardType="number-pad"
+                maxLength={1}
                 value={digit}
                 onChangeText={(text) => handleChange(text, index)}
                 onKeyPress={(e) => handleKeyPress(e, index)}
-                keyboardType="number-pad"
-                maxLength={1}
                 selectTextOnFocus
                 editable={!isVerifying && !isResending}
-                className={`h-12 w-11 rounded-xl border text-center font-bold text-xl ${
-                  digit
-                    ? 'border-[#F6163C] bg-red-50/30 text-slate-900'
-                    : 'border-slate-200 bg-slate-50 text-slate-900'
-                }`}
               />
             ))}
           </View>
@@ -363,6 +377,7 @@ export const VerificationOtpModal: React.FC<VerificationOtpModalProps> = ({
               </>
             )}
           </TouchableOpacity>
+          <BottomSafeSpacer extraBottom={24} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

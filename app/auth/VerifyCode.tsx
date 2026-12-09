@@ -4,6 +4,7 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'reac
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
+import { AnimatedOtpBox } from '@/components/AnimatedOtpBox';
 import { KeyboardAwareScrollView } from '@pietile-native-kit/keyboard-aware-scrollview';
 import { useForgotResendOtp, useForgotVerifyOtp } from '@/hooks/useAuth';
 import Toast from 'react-native-toast-message';
@@ -17,6 +18,7 @@ export default function VerifyCode() {
 
   const [timer, setTimer] = useState(60);
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [waveTrigger, setWaveTrigger] = useState(0);
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
@@ -29,6 +31,7 @@ export default function VerifyCode() {
 
   const handleChange = (text: string, index: number) => {
     const cleanText = text.replace(/[^0-9]/g, '');
+    const wasComplete = otp.every((digit) => digit !== '');
 
     // Support for Paste / Auto-fill
     if (cleanText.length > 1) {
@@ -38,6 +41,9 @@ export default function VerifyCode() {
         if (index + i < 6) newOtp[index + i] = char;
       });
       setOtp(newOtp);
+      if (newOtp.every((digit) => digit !== '')) {
+        setWaveTrigger((c) => c + 1);
+      }
       const nextFocus = Math.min(index + pastedOtp.length - 1, 5);
       inputRefs.current[nextFocus]?.focus();
       return;
@@ -46,6 +52,10 @@ export default function VerifyCode() {
     const newOtp = [...otp];
     newOtp[index] = cleanText;
     setOtp(newOtp);
+
+    if (!wasComplete && newOtp.every((digit) => digit !== '')) {
+      setWaveTrigger((c) => c + 1);
+    }
 
     if (cleanText.length !== 0 && index < 5) {
       inputRefs.current[index + 1]?.focus();
@@ -148,13 +158,17 @@ export default function VerifyCode() {
 
           <View className="mb-4 mt-6 flex-row justify-between">
             {otp.map((digit, index) => (
-              <TextInput
+              <AnimatedOtpBox
                 key={index}
-                ref={(ref) => {
+                index={index}
+                digit={digit}
+                waveTrigger={waveTrigger}
+                inputRef={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
-                className={`h-14 w-[14%] rounded-[10px] border bg-white text-center font-bold text-xl text-slate-900 ${focusedIndex === index || digit ? 'border-[#F6163C]' : 'border-slate-200'
-                  }`}
+                boxClassName={`h-14 w-[14%] rounded-[10px] border bg-white ${
+                  focusedIndex === index || digit ? 'border-[#F6163C]' : 'border-slate-200'
+                }`}
                 onFocus={() => setFocusedIndex(index)}
                 keyboardType="number-pad"
                 maxLength={6}

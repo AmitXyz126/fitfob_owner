@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EdgeInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { PaymentMode, PendingApprovalItem, PlanOption } from './types';
 
 interface DoubleCheckModalProps {
@@ -29,7 +30,6 @@ interface DoubleCheckModalProps {
 
 export const DoubleCheckModal: React.FC<DoubleCheckModalProps> = ({
   visible,
-  insets,
   fullName,
   phone,
   invitedEmail,
@@ -48,7 +48,9 @@ export const DoubleCheckModal: React.FC<DoubleCheckModalProps> = ({
       visible={true}
       transparent={true}
       animationType="slide"
+      presentationStyle="overFullScreen"
       statusBarTranslucent={true}
+      navigationBarTranslucent={true}
       className="bg-transparent"
       onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/15">
@@ -56,7 +58,7 @@ export const DoubleCheckModal: React.FC<DoubleCheckModalProps> = ({
 
         <View
           className="rounded-t-[32px] bg-white px-6 pt-3"
-          style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+          style={{ paddingBottom: 0 }}>
           <View className="h-1 w-12 rounded-full bg-slate-300 self-center mb-4" />
 
           <View className="h-12 w-12 items-center justify-center rounded-full bg-rose-50 border border-rose-100 self-center mb-2.5">
@@ -134,6 +136,7 @@ export const DoubleCheckModal: React.FC<DoubleCheckModalProps> = ({
             <Ionicons name="create-outline" size={15} color="#475569" />
             <Text className="ml-1.5 text-xs font-bold text-slate-700">Edit Details</Text>
           </TouchableOpacity>
+          <BottomSafeSpacer extraBottom={24} />
         </View>
       </View>
     </Modal>
@@ -236,7 +239,6 @@ const PAYMENT_MODES: { id: PaymentMode; label: string; icon: string }[] = [
 
 export const ConfirmApprovalModal: React.FC<ConfirmApprovalModalProps> = ({
   item,
-  insets,
   paymentMode,
   onChangePaymentMode,
   isProcessing,
@@ -250,14 +252,16 @@ export const ConfirmApprovalModal: React.FC<ConfirmApprovalModalProps> = ({
       visible={true}
       transparent={true}
       animationType="slide"
+      presentationStyle="overFullScreen"
       statusBarTranslucent={true}
+      navigationBarTranslucent={true}
       onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/60">
         <Pressable className="flex-1" onPress={onClose} />
 
         <View
           className="rounded-t-[32px] bg-white px-6 pt-3"
-          style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+          style={{ paddingBottom: 0 }}>
           <View className="h-1 w-12 rounded-full bg-slate-200 self-center mb-3.5" />
 
           <View className="h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-100 mb-3">
@@ -339,6 +343,7 @@ export const ConfirmApprovalModal: React.FC<ConfirmApprovalModalProps> = ({
             className="py-1.5 items-center justify-center">
             <Text className="text-xs font-semibold text-slate-500">Not yet</Text>
           </TouchableOpacity>
+          <BottomSafeSpacer extraBottom={22} />
         </View>
       </View>
     </Modal>
@@ -357,7 +362,6 @@ interface RejectRequestModalProps {
 
 export const RejectRequestModal: React.FC<RejectRequestModalProps> = ({
   item,
-  insets,
   declineReason,
   onChangeDeclineReason,
   isProcessing,
@@ -371,14 +375,16 @@ export const RejectRequestModal: React.FC<RejectRequestModalProps> = ({
       visible={true}
       transparent={true}
       animationType="slide"
+      presentationStyle="overFullScreen"
       statusBarTranslucent={true}
+      navigationBarTranslucent={true}
       onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/60">
         <Pressable className="flex-1" onPress={onClose} />
 
         <View
           className="rounded-t-[32px] bg-white px-6 pt-3"
-          style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+          style={{ paddingBottom: 0 }}>
           <View className="h-1 w-12 rounded-full bg-slate-200 self-center mb-3.5" />
 
           <View className="h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 border border-rose-100 mb-3">
@@ -436,6 +442,7 @@ export const RejectRequestModal: React.FC<RejectRequestModalProps> = ({
             className="h-11 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white">
             <Text className="text-xs font-bold text-slate-700">Go Back</Text>
           </TouchableOpacity>
+          <BottomSafeSpacer extraBottom={22} />
         </View>
       </View>
     </Modal>

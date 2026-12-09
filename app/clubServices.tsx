@@ -366,7 +366,7 @@ export default function ClubServicesScreen() {
   );
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       {/* Header */}
       <View className="flex-row items-center justify-between py-3 mb-2">
         <TouchableOpacity

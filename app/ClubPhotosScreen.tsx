@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import Toast from 'react-native-toast-message';
@@ -66,7 +66,6 @@ const TOP_CATEGORIES = [
 ];
 
 const ClubPhotosScreen = () => {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuthStore();
   const userKey = user?.id || user?.email || 'guest';
@@ -854,7 +853,9 @@ const ClubPhotosScreen = () => {
         visible={uploadModalVisible}
         transparent={true}
         animationType="slide"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={() => {
           if (!isUploading) setUploadModalVisible(false);
         }}>
@@ -863,7 +864,7 @@ const ClubPhotosScreen = () => {
           className="flex-1 justify-end bg-black/60">
           <View
             className="rounded-t-[32px] bg-white px-6 pt-6 max-h-[92%]"
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+            style={{ paddingBottom: 0 }}>
             {/* Modal Header */}
             <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
               <View>
@@ -1096,6 +1097,7 @@ const ClubPhotosScreen = () => {
                 )}
               </TouchableOpacity>
             </ScrollView>
+            <BottomSafeSpacer extraBottom={20} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

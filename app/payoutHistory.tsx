@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { router } from 'expo-router';
 import { Container } from '@/components/Container';
 import { Button } from '@/components/Button';
@@ -520,12 +521,15 @@ const PayoutHistory = () => {
       <Modal
         animationType="slide"
         transparent
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={showFilterModal}
         onRequestClose={() => setShowFilterModal(false)}>
         <TouchableWithoutFeedback onPress={() => setShowFilterModal(false)}>
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
-              <View style={styles.modalContent}>
+              <View style={[styles.modalContent, { paddingBottom: 0 }]}>
                 {/* Pull Handle */}
                 <View style={styles.pullHandle} />
 
@@ -641,6 +645,7 @@ const PayoutHistory = () => {
                     <Text className="font-bold text-base text-white">Apply Filters</Text>
                   </TouchableOpacity>
                 </View>
+                <BottomSafeSpacer extraBottom={24} />
               </View>
             </TouchableWithoutFeedback>
           </View>

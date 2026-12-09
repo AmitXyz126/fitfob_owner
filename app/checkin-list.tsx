@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { useTodayCheckins, parseCheckinDate, FormattedCheckinItem } from '@/hooks/useTodayCheckins';
 import Animated, {
   useSharedValue,
@@ -675,7 +676,7 @@ const CheckinList = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <Container>
+      <Container safeBottom={false}>
         {/* --- HEADER --- */}
         <View
           style={{ paddingTop: Platform.OS === 'ios' ? 10 : 20 }}
@@ -1150,7 +1151,7 @@ const CheckinList = () => {
             style={[
               styles.fixedPaginationContainer,
               {
-                paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 12) + 6,
+                paddingBottom: Math.max(insets.bottom + 10, Platform.OS === 'android' ? 24 : 14),
               },
               animatedPaginationStyle,
             ]}>
@@ -1221,10 +1222,11 @@ const CheckinList = () => {
             animationType="slide"
             presentationStyle="overFullScreen"
             statusBarTranslucent
+            navigationBarTranslucent
             onRequestClose={() => setSelectedMember(null)}>
             <View style={styles.modalOverlay}>
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedMember(null)} />
-              <View style={styles.bottomSheet}>
+              <View style={[styles.bottomSheet, { paddingBottom: 0 }]}>
                 {/* Drag handle */}
                 <View style={styles.dragHandle} />
 
@@ -1339,6 +1341,7 @@ const CheckinList = () => {
                       <Text style={styles.primaryBtnText}>Done</Text>
                     </TouchableOpacity>
                   </View>
+                  <BottomSafeSpacer extraBottom={24} />
                 </View>
               </View>
             </View>
@@ -1355,7 +1358,7 @@ const CheckinList = () => {
               styles.bottomSheet,
               {
                 maxHeight: windowHeight * 0.88,
-                paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 22),
+                paddingBottom: 0,
               },
             ]}>
             {/* Drag Handle */}
@@ -1869,7 +1872,7 @@ const CheckinList = () => {
                   styles.applySheetBtn,
                   { opacity: filterModalTab === 'date' && !tempStartDate ? 0.5 : 1 },
                 ]}>
-                <Text style={styles.applySheetBtnText}>
+                  <Text style={styles.applySheetBtnText}>
                   {(hasEditedDateInModal || filterModalTab === 'date') && tempStartDate
                     ? tempEndDate && tempEndDate !== tempStartDate
                       ? `Apply (${formatShortDate(tempStartDate)} - ${formatShortDate(tempEndDate)})`
@@ -1880,6 +1883,7 @@ const CheckinList = () => {
                 </Text>
               </TouchableOpacity>
             </View>
+            <BottomSafeSpacer extraBottom={28} />
           </View>
         </View>
       )}

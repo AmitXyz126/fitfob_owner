@@ -683,7 +683,7 @@ export default function TrialGuestsScreen() {
       <View
         style={[
           styles.bottomBar,
-          { paddingBottom: Math.max(insets.bottom + 8, 16) },
+          { paddingBottom: Math.max(insets.bottom + 12, 16) },
         ]}>
         {activeTab === 'tomorrow' ? (
           // Tomorrow tab has "Edit tomorrow's slots" button

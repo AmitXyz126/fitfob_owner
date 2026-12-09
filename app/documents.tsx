@@ -17,6 +17,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
@@ -430,13 +431,15 @@ export default function DocumentsScreen() {
         visible={popupVisible}
         transparent={true}
         animationType="slide"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={handleClosePopup}>
         <Pressable style={styles.modalBackdrop} onPress={handleClosePopup}>
           <Pressable
             style={[
               styles.modalCard,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}>
             <View className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6" />
@@ -471,6 +474,7 @@ export default function DocumentsScreen() {
                 Open in Browser / Download
               </Text>
             </TouchableOpacity>
+            <BottomSafeSpacer extraBottom={24} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -609,7 +613,9 @@ export default function DocumentsScreen() {
         visible={uploadModalVisible}
         transparent={true}
         animationType="slide"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={() => setUploadModalVisible(false)}>
         <Pressable
           style={styles.modalBackdrop}
@@ -617,7 +623,7 @@ export default function DocumentsScreen() {
           <Pressable
             style={[
               styles.modalCard,
-              { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              { paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}>
             <View className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4" />
@@ -699,6 +705,7 @@ export default function DocumentsScreen() {
               className="w-full items-center justify-center rounded-2xl bg-slate-100 py-3.5">
               <Text className="font-bold text-sm text-slate-700">Cancel</Text>
             </TouchableOpacity>
+            <BottomSafeSpacer extraBottom={24} />
           </Pressable>
         </Pressable>
       </Modal>

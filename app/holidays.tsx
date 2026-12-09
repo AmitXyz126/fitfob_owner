@@ -31,6 +31,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import Toast from 'react-native-toast-message';
 import { useHolidays } from '@/hooks/useHolidays';
 import { HolidayItemData } from '@/api/holidayApi';
@@ -1399,7 +1400,9 @@ export default function HolidaysScreen() {
         visible={modalVisible}
         transparent
         animationType="slide"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={() => {
           Keyboard.dismiss();
           setModalVisible(false);
@@ -1436,7 +1439,7 @@ export default function HolidaysScreen() {
                 flexShrink: 1,
                 paddingHorizontal: 20,
                 paddingTop: 12,
-                paddingBottom: Math.max(insets.bottom, 16) + 12,
+                paddingBottom: 0,
                 shadowColor: '#000',
                 shadowOffset: { width: 0, height: -4 },
                 shadowOpacity: 0.18,
@@ -1913,6 +1916,7 @@ export default function HolidaysScreen() {
                   )}
                 </TouchableOpacity>
               </ScrollView>
+              <BottomSafeSpacer extraBottom={20} />
             </View>
           </View>
         </KeyboardAvoidingView>

@@ -5,13 +5,17 @@ import { StatusBar } from 'expo-status-bar';
 interface ContainerProps {
   children: React.ReactNode;
   style?: ViewStyle;
+  /** Include bottom safe-area edge by default so non-tab screens stay above system nav bars / Home Indicator. */
+  safeBottom?: boolean;
+  edges?: Edge[];
 }
 
-export const Container = ({ children, style }: ContainerProps) => {
-  const edges: Edge[] = ['top', 'left', 'right'];
+export const Container = ({ children, style, safeBottom = true, edges }: ContainerProps) => {
+  const resolvedEdges: Edge[] =
+    edges ?? (safeBottom ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']);
 
   return (
-    <SafeAreaView edges={edges} style={[style, {flex:1, }]} className={styles.container}>
+    <SafeAreaView edges={resolvedEdges} style={[style, { flex: 1 }]} className={styles.container}>
       <StatusBar style="dark" animated />
       {children}
     </SafeAreaView>

@@ -13,6 +13,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -117,7 +118,7 @@ const Wallet = () => {
   );
 
   return (
-    <Container style={{ flex: 1 }}>
+    <Container safeBottom={false} style={{ flex: 1 }}>
       {/* Fixed Top Section */}
       <View>
         <View className="flex-row items-center justify-between pb-2 pt-2">
@@ -242,7 +243,7 @@ const Wallet = () => {
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 100 : 30 }}
+        contentContainerStyle={{ paddingBottom: Platform.OS === 'ios' ? 110 : 105 }}
         ListEmptyComponent={
           <View className="items-center justify-center py-4">
             <Image
@@ -273,12 +274,15 @@ const Wallet = () => {
       <Modal
         animationType="slide"
         transparent
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={showFilters}
         onRequestClose={() => setShowFilters(false)}>
         <TouchableWithoutFeedback onPress={() => setShowFilters(false)}>
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
-              <View style={styles.modalContent}>
+              <View style={[styles.modalContent, { paddingBottom: 0 }]}>
                 {/* Modal Pill handle */}
                 <View style={styles.pullHandle} />
 
@@ -359,6 +363,7 @@ const Wallet = () => {
                   className="h-14 w-full flex-row items-center justify-center rounded-2xl bg-[#F6163C]">
                   <Text className="font-bold text-base text-white">Apply Filters</Text>
                 </TouchableOpacity>
+                <BottomSafeSpacer extraBottom={24} />
               </View>
             </TouchableWithoutFeedback>
           </View>

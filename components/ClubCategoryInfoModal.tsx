@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 
 interface ClubCategoryInfoModalProps {
   visible: boolean;
@@ -16,14 +16,14 @@ export const ClubCategoryInfoModal: React.FC<ClubCategoryInfoModalProps> = ({
   onSelectCategory,
   onClose,
 }) => {
-  const insets = useSafeAreaInsets();
-
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
+      presentationStyle="overFullScreen"
       statusBarTranslucent={true}
+      navigationBarTranslucent={true}
       onRequestClose={onClose}>
       <View
         style={{
@@ -43,7 +43,7 @@ export const ClubCategoryInfoModal: React.FC<ClubCategoryInfoModalProps> = ({
             borderTopRightRadius: 32,
             paddingHorizontal: 20,
             paddingTop: 16,
-            paddingBottom: Math.max(insets.bottom, 16) + 12,
+            paddingBottom: 0,
             maxHeight: '88%',
             shadowColor: '#000',
             shadowOffset: { width: 0, height: -4 },
@@ -283,6 +283,7 @@ export const ClubCategoryInfoModal: React.FC<ClubCategoryInfoModalProps> = ({
             className="mt-2 w-full py-3.5 rounded-2xl bg-[#F6163C] items-center justify-center">
             <Text className="font-bold text-white text-[15px]">Got It</Text>
           </TouchableOpacity>
+          <BottomSafeSpacer extraBottom={24} />
         </View>
       </View>
     </Modal>

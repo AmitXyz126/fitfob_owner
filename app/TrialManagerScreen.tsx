@@ -298,7 +298,7 @@ export default function TrialManagerScreen() {
           <View
             style={[
               styles.bottomBar,
-              { paddingBottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) },
+              { paddingBottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 20 : 16) },
             ]}>
             <TouchableOpacity
               activeOpacity={0.85}

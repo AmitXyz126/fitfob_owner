@@ -16,6 +16,7 @@ import { ChevronLeft, MoreVertical } from 'lucide-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Container } from '@/components/Container';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { Button } from '@/components/Button';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -149,7 +150,7 @@ const ManageBankScreen = () => {
   };
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       {/* Header */}
       <View className="flex-row items-center justify-between py-4">
         <TouchableOpacity onPress={() => router.back()} className="p-1">
@@ -266,16 +267,15 @@ const ManageBankScreen = () => {
         visible={Boolean(actionBank)}
         transparent
         animationType="fade"
+        presentationStyle="overFullScreen"
         statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setActionBank(null)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setActionBank(null)}>
           <Pressable
             style={[
               styles.modalCard,
-              {
-                paddingBottom:
-                  Math.max(insets.bottom, 24) + (Platform.OS === 'android' ? 20 : 12),
-              },
+              { paddingBottom: 0 },
             ]}
             onPress={(e) => e.stopPropagation()}>
             <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
@@ -336,6 +336,7 @@ const ManageBankScreen = () => {
               <Ionicons name="trash-outline" size={20} color="#EF4444" />
               <Text className="ml-3 font-medium text-sm text-red-500">Delete Account</Text>
             </TouchableOpacity>
+            <BottomSafeSpacer extraBottom={24} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -343,7 +344,7 @@ const ManageBankScreen = () => {
       {/* Bottom Withdrawal Button - Hidden when modal is open so nothing peeks out on Android */}
       {!actionBank && (
         <View
-          style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+          style={{ bottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 20 : 16) }}
           className="absolute left-5 right-5">
           <Button
             onPress={handleWithdrawal}

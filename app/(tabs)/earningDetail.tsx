@@ -12,7 +12,7 @@ const EarningDetail = () => {
   const params = useLocalSearchParams();
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       {/* <View className="flex-1 bg-white"> */}
       {/* Custom Header */}
       <View className="flex-row items-center justify-between py-4">

@@ -85,7 +85,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
   return (
     <View
       className="flex-1 bg-white justify-between px-6 pt-2"
-      style={{ paddingBottom: Math.max(insets.bottom, 14) }}>
+      style={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ alignItems: 'center', paddingTop: 16, paddingBottom: 16 }}>

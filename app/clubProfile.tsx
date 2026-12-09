@@ -797,7 +797,7 @@ const ClubProfileScreen = () => {
   );
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       <GymBackgroundAnimation />
       {/* Header */}
       <View className="relative mb-4 flex-row items-center py-4">

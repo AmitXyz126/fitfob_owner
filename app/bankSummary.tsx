@@ -32,7 +32,7 @@ const BankSummaryScreen = () => {
   const params = useLocalSearchParams();
 
   return (
-    <Container>
+    <Container safeBottom={false}>
       {/* Header */}
       <View className="flex-row items-center justify-between py-4">
         <TouchableOpacity onPress={() => router.back()}>
@@ -74,7 +74,7 @@ const BankSummaryScreen = () => {
 
       {/* Bottom Button */}
       <View
-        style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+        style={{ bottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 20 : 16) }}
         className="absolute left-5 right-5">
            <Button onPress={()=> router.replace('/(tabs)') } title={'Back to Main Menu'} />
        </View>

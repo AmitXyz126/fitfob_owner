@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-expressions */
 import { useState, forwardRef, useImperativeHandle, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Modal, Alert, Switch, Animated } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Modal, Alert, Switch, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CustomTimePickerModal from '@/components/CustomTimePickerModal';
 import ClubCategoryInfoModal from '@/components/ClubCategoryInfoModal';
@@ -10,7 +10,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { userDetailsApi } from '@/api/userdetailsApi';
 import { useQuery } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 
 // Props interface for TypeScript safety
 interface OnBoarding3Props {
@@ -88,7 +88,6 @@ const createInitialDaySchedules = () => {
 };
 
 const OnBoarding3 = forwardRef((props: OnBoarding3Props, ref) => {
-  const insets = useSafeAreaInsets();
   const { initialData } = props;
   const { submitStep4, profileStatus: userData } = useUserDetail();
   const { user } = useAuthStore();
@@ -924,7 +923,9 @@ const OnBoarding3 = forwardRef((props: OnBoarding3Props, ref) => {
         visible={showCategoryModal}
         transparent
         animationType="fade"
+        presentationStyle="overFullScreen"
         statusBarTranslucent={true}
+        navigationBarTranslucent={true}
         onRequestClose={() => setShowCategoryModal(false)}>
         <View
           style={{
@@ -946,7 +947,7 @@ const OnBoarding3 = forwardRef((props: OnBoarding3Props, ref) => {
               borderBottomRightRadius: 0,
               paddingHorizontal: 24,
               paddingTop: 20,
-              paddingBottom: Math.max(insets.bottom, 16) + 16,
+              paddingBottom: 0,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: -4 },
               shadowOpacity: 0.15,
@@ -989,6 +990,7 @@ const OnBoarding3 = forwardRef((props: OnBoarding3Props, ref) => {
                 Need help? View Club Category criteria
               </Text>
             </TouchableOpacity>
+            <BottomSafeSpacer extraBottom={24} />
           </View>
         </View>
       </Modal>
