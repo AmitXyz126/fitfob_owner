@@ -7,8 +7,6 @@ import {
   TouchableOpacity,
   Switch,
   ScrollView,
-  Animated,
-  Easing,
   Alert,
   Platform,
 } from 'react-native';
@@ -18,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Container } from '@/components/Container';
 import { Button } from '@/components/Button';
 import GymLoader from '@/components/GymLoader';
+import { Live3DWatch } from '@/components/Live3DWatch';
 import { useUserDetail, useClubOwnerMe } from '@/hooks/useUserDetail';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,63 +43,6 @@ export default function ClubTimingsScreen() {
   const { profileStatus, updateClubOwner } = useUserDetail();
   const { data: myOwnerData } = useClubOwnerMe();
   const hasLoadedRef = useRef(false);
-
-  // --- CLOCK ANIMATION VALUES ---
-  const [secondValue] = useState(() => new Animated.Value(0));
-  const [minuteValue] = useState(() => new Animated.Value(0));
-  const [hourValue] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    const secondLoop = Animated.loop(
-      Animated.timing(secondValue, {
-        toValue: 1,
-        duration: 12000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-
-    const minuteLoop = Animated.loop(
-      Animated.timing(minuteValue, {
-        toValue: 1,
-        duration: 120000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-
-    const hourLoop = Animated.loop(
-      Animated.timing(hourValue, {
-        toValue: 1,
-        duration: 720000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-
-    secondLoop.start();
-    minuteLoop.start();
-    hourLoop.start();
-
-    return () => {
-      secondLoop.stop();
-      minuteLoop.stop();
-      hourLoop.stop();
-    };
-  }, [secondValue, minuteValue, hourValue]);
-
-  const secondSpin = secondValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-  const minuteSpin = minuteValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['60deg', '420deg'],
-  });
-  const hourSpin = hourValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['300deg', '660deg'],
-  });
 
   // --- TIME HELPERS ---
   const parseTimeStringToDate = (timeStr?: any, defaultHour: number = 6): Date => {
@@ -813,89 +755,10 @@ export default function ClubTimingsScreen() {
         showsVerticalScrollIndicator={false}
         className="flex-1 px-1"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 100, 120) }}>
-        {/* CLOCK ANIMATION ICON */}
-        <View className="items-center mt-2 mb-4">
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-[#FFF0F2] mb-3">
-            <View
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 23,
-                borderWidth: 3,
-                borderColor: '#F6163C',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative',
-              }}>
-              {/* Pivot */}
-              <View
-                style={{
-                  position: 'absolute',
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: '#F6163C',
-                  zIndex: 10,
-                }}
-              />
-              {/* Hour Hand */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  width: 4,
-                  height: 20,
-                  transform: [{ rotate: hourSpin }],
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                }}>
-                <View
-                  style={{
-                    width: 2.5,
-                    height: 10,
-                    backgroundColor: '#1E293B',
-                    borderRadius: 1.5,
-                  }}
-                />
-              </Animated.View>
-              {/* Minute Hand */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  width: 3,
-                  height: 28,
-                  transform: [{ rotate: minuteSpin }],
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                }}>
-                <View
-                  style={{
-                    width: 2,
-                    height: 14,
-                    backgroundColor: '#F6163C',
-                    borderRadius: 1,
-                  }}
-                />
-              </Animated.View>
-              {/* Second Hand */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  width: 2,
-                  height: 34,
-                  transform: [{ rotate: secondSpin }],
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                }}>
-                <View
-                  style={{
-                    width: 1,
-                    height: 17,
-                    backgroundColor: '#E11D48',
-                    borderRadius: 0.5,
-                  }}
-                />
-              </Animated.View>
-            </View>
+        {/* 3D WATCH HERO ILLUSTRATION WITH LIVE REAL-TIME HANDS */}
+        <View className="items-center mt-1 mb-4">
+          <View className="mb-1">
+            <Live3DWatch size={148} />
           </View>
 
           <Text className="font-sans font-extrabold text-[20px] text-[#1C1C1C] text-center">

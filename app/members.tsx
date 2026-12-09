@@ -192,7 +192,7 @@ export default function MemberListScreen() {
           backgroundColor: '#FFFFFF',
           paddingHorizontal: 20,
           paddingTop: 10,
-          paddingBottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 20 : 16),
+          paddingBottom: Math.max(insets.bottom + 12, 20),
           borderTopWidth: 1,
           borderTopColor: '#F1F5F9',
         }}>

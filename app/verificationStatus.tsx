@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, DimensionValue, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Platform, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -72,12 +72,14 @@ export default function VerificationStatusScreen() {
     });
   }, []);
 
-  // Animation values for check and shield
-  const shieldScale = React.useRef(new Animated.Value(0)).current;
-  const checkScale = React.useRef(new Animated.Value(0)).current;
-
-  // Radar/Ripple background loop
-  const rippleValue = React.useRef(new Animated.Value(0)).current;
+  // 3D badge flip + choreographed page entrance animations
+  const [badgeScale] = useState(() => new Animated.Value(0.25));
+  const [badgeRotate] = useState(() => new Animated.Value(0));
+  const [badgeOpacity] = useState(() => new Animated.Value(0));
+  const [badgeFloat] = useState(() => new Animated.Value(0));
+  const [textAnim] = useState(() => new Animated.Value(0));
+  const [cardAnim] = useState(() => new Animated.Value(0));
+  const [btnAnim] = useState(() => new Animated.Value(0));
 
   // Gym assets particles
   const [particles] = useState<GymParticle[]>(createParticles);
@@ -140,48 +142,118 @@ export default function VerificationStatusScreen() {
     Animated.parallel(blastAnimations).start();
   }, [particles]);
 
-  React.useEffect(() => {
-    // 1. Pop the Shield
-    Animated.spring(shieldScale, {
-      toValue: 1,
-      tension: 50,
-      friction: 6,
-      useNativeDriver: true,
-    }).start();
+  const playBadgeFlip = useCallback(() => {
+    badgeScale.setValue(0.25);
+    badgeRotate.setValue(0);
+    badgeOpacity.setValue(0);
 
-    // 2. Pop the Checkmark after shield pop
-    Animated.sequence([
-      Animated.delay(350),
-      Animated.spring(checkScale, {
+    Animated.parallel([
+      Animated.timing(badgeOpacity, {
         toValue: 1,
-        tension: 60,
-        friction: 5,
+        duration: 320,
+        useNativeDriver: true,
+      }),
+      Animated.spring(badgeScale, {
+        toValue: 1,
+        tension: 44,
+        friction: 6,
+        useNativeDriver: true,
+      }),
+      Animated.timing(badgeRotate, {
+        toValue: 1,
+        duration: 880,
+        easing: Easing.out(Easing.back(1.2)),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [badgeOpacity, badgeRotate, badgeScale]);
+
+  React.useEffect(() => {
+    textAnim.setValue(0);
+    cardAnim.setValue(0);
+    btnAnim.setValue(0);
+
+    // 1. Full 3D flip entrance for the verified emblem
+    playBadgeFlip();
+
+    // 2. Staggered reveal across the rest of the page
+    Animated.stagger(120, [
+      Animated.delay(140),
+      Animated.spring(textAnim, {
+        toValue: 1,
+        tension: 50,
+        friction: 8,
+        useNativeDriver: true,
+      }),
+      Animated.spring(cardAnim, {
+        toValue: 1,
+        tension: 48,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.spring(btnAnim, {
+        toValue: 1,
+        tension: 52,
+        friction: 8,
         useNativeDriver: true,
       }),
     ]).start();
 
-    // 3. Start radar ripple loop
-    Animated.loop(
-      Animated.timing(rippleValue, {
-        toValue: 1,
-        duration: 2000,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      })
-    ).start();
+    // 3. Gentle continuous 3D float loop
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(badgeFloat, {
+          toValue: -5,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(badgeFloat, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    floatLoop.start();
 
     // 4. Trigger Gym Assets Celebration Blast
     triggerBlast();
-  }, [shieldScale, checkScale, rippleValue, triggerBlast]);
 
-  const rippleScale = rippleValue.interpolate({
+    return () => {
+      floatLoop.stop();
+    };
+  }, [badgeFloat, btnAnim, cardAnim, playBadgeFlip, textAnim, triggerBlast]);
+
+  const badgeRotateY = badgeRotate.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.8],
+    outputRange: ['360deg', '0deg'],
   });
 
-  const rippleOpacity = rippleValue.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [0.6, 0.2, 0],
+  const textTranslateY = textAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [20, 0],
+  });
+
+  const cardRotateX = cardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['22deg', '0deg'],
+  });
+
+  const cardTranslateY = cardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [26, 0],
+  });
+
+  const cardScale = cardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1],
+  });
+
+  const btnTranslateY = btnAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [22, 0],
   });
 
   // Resolve Verified ID from all dynamic sources
@@ -255,66 +327,75 @@ export default function VerificationStatusScreen() {
       </View>
 
       {/* Main Content */}
-      <View className="flex-1 px-1 mt-6">
-        {/* Shield Icon Wrapper */}
-        <View className="items-center mb-6">
-          {/* Animated Glowing Radar Ripple & Pop Icon (Tap to replay burst) */}
+      <View className="flex-1 px-1 mt-2">
+        {/* 3D Gym Verified Emblem Wrapper */}
+        <View className="items-center mb-5">
+          {/* Animated 3D Gym Verified Badge (Tap to replay 3D flip + burst) */}
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={triggerBlast}
-            style={{ width: 100, height: 100, alignItems: 'center', justifyContent: 'center', position: 'relative' }}
-            className="mb-4"
+            onPress={() => {
+              playBadgeFlip();
+              triggerBlast();
+            }}
+            style={{ width: 220, height: 204, alignItems: 'center', justifyContent: 'center' }}
+            className="mb-1"
           >
-            {/* Pulsing Ripple Circle */}
-            <Animated.View style={{
-              position: 'absolute',
-              width: 72,
-              height: 72,
-              borderRadius: 36,
-              backgroundColor: '#FECDD3',
-              transform: [{ scale: rippleScale }],
-              opacity: rippleOpacity,
-              zIndex: 1,
-            }} />
-
-            {/* Shield Body popping up */}
-            <Animated.View style={{
-              position: 'absolute',
-              width: 80,
-              height: 80,
-              borderRadius: 40,
-              backgroundColor: '#FFF1F2',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transform: [{ scale: shieldScale }],
-              zIndex: 2,
-            }}>
-              {/* Checkmark popping up inside shield */}
-              <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-                <Ionicons name="shield-checkmark" size={40} color="#F6163C" />
-              </Animated.View>
+            <Animated.View
+              style={{
+                width: 220,
+                height: 204,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: badgeOpacity,
+                transform: [
+                  { perspective: 1000 },
+                  { translateY: badgeFloat },
+                  { rotateY: badgeRotateY },
+                  { scale: badgeScale },
+                ],
+              }}
+            >
+              <Image
+                source={require('@/assets/images/verification_verified_3d.jpg')}
+                style={{ width: 216, height: 200 }}
+                resizeMode="contain"
+              />
             </Animated.View>
           </TouchableOpacity>
 
-          {/* Title & Badge */}
-          <Text className="font-sans font-extrabold text-[20px] text-[#1C1C1C] text-center">
-            Your Account is Verified!
-          </Text>
-
-          <View className="mt-2.5 rounded-full bg-[#FFF1F2] px-4 py-1.5 border border-[#F6163C]/20">
-            <Text className="font-sans font-bold text-[11px] text-[#F6163C] uppercase tracking-wider">
-              Approved & Active
+          {/* Title & Message */}
+          <Animated.View
+            style={{
+              alignItems: 'center',
+              width: '100%',
+              opacity: textAnim,
+              transform: [{ translateY: textTranslateY }],
+            }}
+          >
+            <Text className="font-sans font-extrabold text-[20px] text-[#1C1C1C] text-center">
+              Your Account is Verified!
             </Text>
-          </View>
 
-          {/* Informative message */}
-          <Text className="mt-3.5 text-center font-sans text-[12px] font-normal leading-[18px] text-slate-400 max-w-[85%]">
-            Thank you for completing your verification. Your business documents and club details have been approved. You now have full access to manage memberships, payouts, and edit club preferences.
-          </Text>
+            {/* Informative message */}
+            <Text className="mt-3.5 text-center font-sans text-[12px] font-normal leading-[18px] text-slate-400 max-w-[85%]">
+              Thank you for completing your verification. Your business documents and club details have been approved. You now have full access to manage memberships, payouts, and edit club preferences.
+            </Text>
+          </Animated.View>
         </View>
 
-        {/* Detail Parameters Card */}
-        <View className="w-full rounded-[12px] border border-[#E2E8F0] bg-white p-5">
+        {/* Detail Parameters Card (3D tilt-in entrance) */}
+        <Animated.View
+          style={{
+            opacity: cardAnim,
+            transform: [
+              { perspective: 1000 },
+              { translateY: cardTranslateY },
+              { rotateX: cardRotateX },
+              { scale: cardScale },
+            ],
+          }}
+          className="w-full rounded-[12px] border border-[#E2E8F0] bg-white p-5"
+        >
           <View className="flex-row justify-between py-3 border-b border-slate-100">
             <Text className="font-sans font-medium text-slate-400 text-[13px]">Verified ID</Text>
             <Text className="font-sans font-bold text-[#1C1C1C] text-[13px]">{ownerId}</Text>
@@ -323,12 +404,16 @@ export default function VerificationStatusScreen() {
             <Text className="font-sans font-medium text-slate-400 text-[13px]">Registered Email</Text>
             <Text className="font-sans font-bold text-[#1C1C1C] text-[13px]">{ownerEmail}</Text>
           </View>
-        </View>
+        </Animated.View>
       </View>
 
       {/* Done Button */}
-      <View
-        style={{ bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16) }}
+      <Animated.View
+        style={{
+          bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16),
+          opacity: btnAnim,
+          transform: [{ translateY: btnTranslateY }],
+        }}
         className="absolute left-4 right-4 bg-white py-2">
         <TouchableOpacity
           onPress={() => router.back()}
@@ -340,7 +425,7 @@ export default function VerificationStatusScreen() {
             Done
           </Text>
         </TouchableOpacity>
-      </View>
+      </Animated.View>
     </Container>
   );
 }

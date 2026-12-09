@@ -134,106 +134,97 @@ const PREMIUM_COLORS = [
   '#8B5CF6', // Power Purple
 ];
 
+const ICON_COUNT = 18;
+const CYCLE_DURATION = 15000;
+const HORIZONTAL_LANES = 6;
+
 const GymBackgroundAnimation = memo(() => {
-  const [items] = useState(() =>
-    Array.from({ length: 15 }).map((_, i) => {
-      const boxSize = Math.random() * 20 + 64; // Larger random size from 64 to 84
+  const [items] = useState(() => {
+    const usableWidth = Math.max(SCREEN_WIDTH - 96, 120);
+    const laneWidth = usableWidth / HORIZONTAL_LANES;
+
+    return Array.from({ length: ICON_COUNT }).map((_, i) => {
+      const boxSize = Math.random() * 18 + 62; // Balanced size from 62 to 80
+      const phase = (i + 0.15 + Math.random() * 0.7) / ICON_COUNT;
+      const lane = (i * 5) % HORIZONTAL_LANES;
+      const left = lane * laneWidth + Math.random() * Math.max(laneWidth * 0.65, 8);
+      const swayDir = i % 2 === 0 ? 1 : -1;
+      const swayAmp = swayDir * (18 + (i % 4) * 7);
+      const rotStart = Math.round(Math.random() * 120);
+
       return {
         id: i,
         icon: FLOATING_ICONS[i % FLOATING_ICONS.length],
         color: PREMIUM_COLORS[i % PREMIUM_COLORS.length],
-        boxSize: boxSize,
+        boxSize,
         iconSize: boxSize * 0.46,
-        borderRadius: boxSize * 0.28,
-        left: Math.random() * (SCREEN_WIDTH - 90),
-        yAnim: new Animated.Value(SCREEN_HEIGHT + 100),
-        rotAnim: new Animated.Value(0),
-        swayAnim: new Animated.Value(0),
-        opacityAnim: new Animated.Value(0),
-        duration: Math.random() * 5000 + 13000, // 13s to 18s (staggered speed)
-        delay: Math.random() * 5000,
+        left,
+        phase,
+        swayAmp,
+        rotStart,
+        progress: new Animated.Value(phase),
       };
-    })
-  );
+    });
+  });
 
   useEffect(() => {
-    items.forEach((item) => {
-      // Loop sequence
-      const runCycle = (isFirstRun = false) => {
-        item.yAnim.setValue(SCREEN_HEIGHT + 100);
-        item.rotAnim.setValue(0);
-        item.swayAnim.setValue(0);
-        item.opacityAnim.setValue(0);
+    let isActive = true;
+    const runningAnimations = new Map<number, Animated.CompositeAnimation>();
 
-        Animated.sequence([
-          isFirstRun ? Animated.delay(item.delay) : Animated.delay(0),
-          Animated.parallel([
-            // 1. Move Y (upwards)
-            Animated.timing(item.yAnim, {
-              toValue: -150,
-              duration: item.duration,
-              easing: Easing.linear,
-              useNativeDriver: true,
-            }),
-            // 2. Rotate continuously
-            Animated.timing(item.rotAnim, {
-              toValue: 360,
-              duration: item.duration,
-              easing: Easing.linear,
-              useNativeDriver: true,
-            }),
-            // 3. Opacity (fade in at bottom, stay constant, fade out at top)
-            Animated.sequence([
-              Animated.timing(item.opacityAnim, {
-                toValue: 0.22, // Watermark peak opacity
-                duration: item.duration * 0.15,
-                useNativeDriver: true,
-              }),
-              Animated.delay(item.duration * 0.7),
-              Animated.timing(item.opacityAnim, {
-                toValue: 0,
-                duration: item.duration * 0.15,
-                useNativeDriver: true,
-              }),
-            ]),
-            // 4. Sway left and right dynamically ("idr udr")
-            Animated.sequence([
-              Animated.timing(item.swayAnim, {
-                toValue: Math.random() * 40 + 20, // Sway right
-                duration: item.duration * 0.25,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-              Animated.timing(item.swayAnim, {
-                toValue: -(Math.random() * 40 + 20), // Sway left
-                duration: item.duration * 0.5,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-              Animated.timing(item.swayAnim, {
-                toValue: 0,
-                duration: item.duration * 0.25,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-            ]),
-          ]),
-        ]).start(() => {
-          // Restart loop immediately without delay on subsequent loops
-          runCycle(false);
+    items.forEach((item) => {
+      const runCycle = (isFirstRun = false) => {
+        if (!isActive) return;
+
+        const startPhase = isFirstRun ? item.phase : 0;
+        item.progress.setValue(startPhase);
+        const duration = Math.max(Math.round(CYCLE_DURATION * (1 - startPhase)), 200);
+
+        const anim = Animated.timing(item.progress, {
+          toValue: 1,
+          duration,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        });
+
+        runningAnimations.set(item.id, anim);
+        anim.start(({ finished }) => {
+          if (finished && isActive) {
+            runCycle(false);
+          }
         });
       };
 
       runCycle(true);
     });
+
+    return () => {
+      isActive = false;
+      runningAnimations.forEach((anim) => anim.stop());
+      runningAnimations.clear();
+    };
   }, [items]);
 
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: -1 }]} pointerEvents="none">
       {items.map((item) => {
-        const spin = item.rotAnim.interpolate({
-          inputRange: [0, 360],
-          outputRange: ['0deg', '360deg'],
+        const translateY = item.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [SCREEN_HEIGHT + 80, -140],
+        });
+
+        const translateX = item.progress.interpolate({
+          inputRange: [0, 0.25, 0.5, 0.75, 1],
+          outputRange: [0, item.swayAmp, 0, -item.swayAmp, 0],
+        });
+
+        const spin = item.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [`${item.rotStart}deg`, `${item.rotStart + 360}deg`],
+        });
+
+        const opacity = item.progress.interpolate({
+          inputRange: [0, 0.12, 0.85, 1],
+          outputRange: [0, 0.22, 0.22, 0],
         });
 
         return (
@@ -247,11 +238,11 @@ const GymBackgroundAnimation = memo(() => {
               alignItems: 'center',
               justifyContent: 'center',
               transform: [
-                { translateY: item.yAnim },
-                { translateX: item.swayAnim },
+                { translateY },
+                { translateX },
                 { rotate: spin },
               ],
-              opacity: item.opacityAnim,
+              opacity,
             }}
           >
             <MaterialCommunityIcons name={item.icon as any} size={item.iconSize} color={item.color} />
