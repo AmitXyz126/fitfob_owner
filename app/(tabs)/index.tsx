@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, Text, Image, TouchableOpacity, Platform, Modal, StyleSheet, Pressable, ScrollView, RefreshControl } from 'react-native';
 import { Container } from '@/components/Container';
 import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
@@ -9,6 +9,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useUserDetail, useClubOwnerMe } from '@/hooks/useUserDetail';
 import { useTodayCheckins } from '@/hooks/useTodayCheckins';
 import { useMemberList } from '@/hooks/useMembers';
+import {
+  formatPayoutCurrency,
+  getPresetDateRange,
+  usePayoutSummary,
+} from '@/hooks/usePayouts';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getApiBaseUrl } from '@/store/useEnvStore';
 import { RefreshSoundPlayer, RefreshSoundPlayerRef } from '@/components/RefreshSoundPlayer';
@@ -205,6 +210,15 @@ const HomeScreen = () => {
     refetch: refetchTodayCheckins,
   } = useTodayCheckins();
   const { activeCount, refetch: refetchMembers } = useMemberList();
+  const monthDateRange = useMemo(() => getPresetDateRange('month'), []);
+  const {
+    summary: monthlyPayoutSummary,
+    refetch: refetchPayoutSummary,
+  } = usePayoutSummary(
+    monthDateRange.from && monthDateRange.to
+      ? { from: monthDateRange.from, to: monthDateRange.to }
+      : undefined
+  );
   const { user } = useAuthStore();
   const [selectedMember, setSelectedMember] = useState<any>(null);
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
@@ -222,6 +236,7 @@ const HomeScreen = () => {
         refetchOwner(),
         refetchTodayCheckins(),
         refetchMembers(),
+        refetchPayoutSummary(),
       ]);
       // Play delightful refresh sound and haptics
       refreshSoundRef.current?.playSound();
@@ -500,19 +515,31 @@ const HomeScreen = () => {
                 <View className="flex-row items-start justify-between">
                   <Text className="font-medium text-white/80">Monthly Earnings</Text>
                   <View className="flex-row items-center gap-1 rounded-full bg-[#0000001A] px-3 py-1.5 backdrop-blur-md">
-                    <Ionicons name="arrow-up" size={15} color="#FFF" />
+                    <Ionicons name="arrow-up" size={14} color="#FFF" />
 
-                    <Text className="font-bold text-[10px]  text-[#FFF]">+0% this month</Text>
+                    <Text className="font-bold text-[10px] text-[#FFF]">
+                      {monthlyPayoutSummary.transactionCount} {monthlyPayoutSummary.transactionCount === 1 ? 'txn' : 'txns'} this month
+                    </Text>
                   </View>
                 </View>
                 <Text className="mt-2 font-bold text-4xl text-white">
-                  {formatIndianCurrency(
-                    pData?.monthlyEarnings ||
-                    pData?.totalEarnings ||
-                    pData?.earnings ||
-                    0
-                  )}
+                  {monthlyPayoutSummary.netEarned > 0
+                    ? formatPayoutCurrency(
+                        monthlyPayoutSummary.netEarned,
+                        monthlyPayoutSummary.currency
+                      )
+                    : formatIndianCurrency(
+                        pData?.monthlyEarnings ||
+                          pData?.totalEarnings ||
+                          pData?.earnings ||
+                          0
+                      )}
                 </Text>
+                {(monthlyPayoutSummary.settledToBank > 0 || monthlyPayoutSummary.pending > 0) && (
+                  <Text className="mt-1.5 text-[11px] font-medium text-white/85">
+                    Settled: {formatPayoutCurrency(monthlyPayoutSummary.settledToBank, monthlyPayoutSummary.currency)} • Pending: {formatPayoutCurrency(monthlyPayoutSummary.pending, monthlyPayoutSummary.currency)}
+                  </Text>
+                )}
               </View>
             </LinearGradient>
           </TouchableOpacity>

@@ -87,6 +87,10 @@ export const ENDPOINTS = {
   get TRIAL_SETTINGS() { return `${getBaseUrl()}/api/club-owner/trial-settings`; },
   get TRIAL_GUESTS() { return `${getBaseUrl()}/api/club-owner/trial-guests`; },
 
+  // Payouts & Earnings Summary
+  get PAYOUTS_SUMMARY() { return `${getBaseUrl()}/api/club-owner/payouts/summary`; },
+  get PAYOUTS_TRANSACTIONS() { return `${getBaseUrl()}/api/club-owner/payouts/transactions`; },
+
   // Notifications
   get REGISTER_DEVICE_TOKEN() { return `${getBaseUrl()}/api/device-tokens/register`; },
   get UNREGISTER_DEVICE_TOKEN() { return `${getBaseUrl()}/api/device-tokens/unregister`; },

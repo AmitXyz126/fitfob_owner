@@ -1,28 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   Platform,
   Image,
-  Modal,
-  TouchableWithoutFeedback,
   StyleSheet,
-  ScrollView,
+  TextInput,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import {
   ChevronLeft,
   Bell,
   Download,
   SlidersHorizontal,
-  RefreshCw,
-  Clock,
-  FilterX,
-  X,
   Sparkles,
 } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BottomSafeSpacer } from '@/components/BottomSafeSpacer';
 import { router } from 'expo-router';
 import { Container } from '@/components/Container';
 import { Button } from '@/components/Button';
@@ -38,33 +34,38 @@ import Animated, {
   Extrapolation,
   SharedValue,
 } from 'react-native-reanimated';
+import {
+  PayoutDatePreset,
+  buildTransactionDetailParams,
+  filterAndSortPayoutTransactions,
+  formatPayoutCurrency,
+  getPresetDateRange,
+  usePayoutSummary,
+  usePayoutTransactions,
+} from '@/hooks/usePayouts';
+import {
+  PayoutCustomRangeModal,
+  PayoutDatePresetBar,
+  PayoutFilterSheetModal,
+  PayoutSortOrder,
+  PayoutStatusFilter,
+  PayoutTotalsBreakdownCard,
+  PayoutTransactionRow,
+} from '@/components/payouts/PayoutSummaryCards';
+import { PayoutTransactionItem } from '@/api/payoutApi';
 
-const ITEM_SIZE = 80;
+const ITEM_SIZE = 92;
 
-// DUMMY PAYOUT HISTORY DATA (COMMENTED OUT FOR LIVE DATA / EMPTY STATE)
-/*
-const DUMMY_PAYOUT_HISTORY = [
-  { id: '1', date: 'Jan 26, 2026', rawDate: '2026-01-26', amountDisplay: '85,000', amountVal: 85000, status: 'Paid Out', year: '2026' },
-  { id: '2', date: 'Dec 25, 2025', rawDate: '2025-12-25', amountDisplay: '70,000', amountVal: 70000, status: 'Paid Out', year: '2025' },
-  { id: '3', date: 'Nov 25, 2025', rawDate: '2025-11-25', amountDisplay: '65,000', amountVal: 65000, status: 'Paid Out', year: '2025' },
-  { id: '4', date: 'Oct 25, 2025', rawDate: '2025-10-25', amountDisplay: '85,000', amountVal: 85000, status: 'Paid Out', year: '2025' },
-  { id: '5', date: 'Sep 25, 2025', rawDate: '2025-09-25', amountDisplay: '60,000', amountVal: 60000, status: 'Processing', year: '2025' },
-  { id: '6', date: 'Aug 25, 2025', rawDate: '2025-08-25', amountDisplay: '55,000', amountVal: 55000, status: 'Paid Out', year: '2025' },
-  { id: '7', date: 'July 25, 2025', rawDate: '2025-07-25', amountDisplay: '45,000', amountVal: 45000, status: 'Paid Out', year: '2025' },
-  { id: '8', date: 'June 20, 2025', rawDate: '2025-06-20', amountDisplay: '50,000', amountVal: 50000, status: 'Pending', year: '2025' },
-];
-*/
-
-const ALL_PAYOUT_HISTORY: any[] = [];
-
-const PayoutHistoryItem = ({
+const AnimatedTransactionWrapper = ({
   item,
   index,
   scrollY,
+  onPress,
 }: {
-  item: any;
+  item: PayoutTransactionItem;
   index: number;
   scrollY: SharedValue<number>;
+  onPress: (item: PayoutTransactionItem) => void;
 }) => {
   const animatedStyle = useAnimatedStyle(() => {
     const inputRange = [
@@ -73,64 +74,35 @@ const PayoutHistoryItem = ({
       (index + 1) * ITEM_SIZE,
     ];
 
-    const scale = interpolate(
-      scrollY.value,
-      inputRange,
-      [1, 1, 0.94],
-      Extrapolation.CLAMP
-    );
-
-    const opacity = interpolate(
-      scrollY.value,
-      inputRange,
-      [1, 1, 0.7],
-      Extrapolation.CLAMP
-    );
-
-    const translateY = interpolate(
-      scrollY.value,
-      inputRange,
-      [0, 0, -10],
-      Extrapolation.CLAMP
-    );
+    const scale = interpolate(scrollY.value, inputRange, [1, 1, 0.96], Extrapolation.CLAMP);
+    const opacity = interpolate(scrollY.value, inputRange, [1, 1, 0.85], Extrapolation.CLAMP);
 
     return {
-      transform: [{ scale }, { translateY }],
+      transform: [{ scale }],
       opacity,
     };
   });
 
   return (
     <Animated.View style={animatedStyle}>
-      <View className="mb-3 flex-row items-center justify-between rounded-2xl border border-[#E5E7EB] bg-white p-4">
-        <View>
-          <Text className="mb-1 font-medium font-sans text-xs text-[#1C1C1C]">{item.date}</Text>
-          <Text className="font-bold text-lg text-gray-800">₹{item.amountDisplay}</Text>
-        </View>
-        <View className="flex-row items-center rounded-lg bg-gray-50 px-3 py-1.5">
-          {item.status === 'Paid Out' && (
-            <Image
-              source={require('../assets/images/tick.png')}
-              style={{ width: 16, height: 16 }}
-              resizeMode="contain"
-            />
-          )}
-          {item.status === 'Processing' && <RefreshCw size={14} color="#F59E0B" />}
-          {item.status === 'Pending' && <Clock size={14} color="#6B7280" />}
-          <Text className="ml-1.5 text-[14px] font-normal text-black">{item.status}</Text>
-        </View>
-      </View>
+      <PayoutTransactionRow item={item} onPress={onPress} />
     </Animated.View>
   );
 };
 
-const EmptyPayoutIllustration = () => {
+const EmptyPayoutIllustration = ({
+  hasFilter,
+  onReset,
+}: {
+  hasFilter: boolean;
+  onReset: () => void;
+}) => {
   const floatAnim = useSharedValue(0);
 
   useEffect(() => {
     floatAnim.value = withRepeat(
       withSequence(
-        withTiming(-10, { duration: 2200, easing: Easing.inOut(Easing.ease) }),
+        withTiming(-8, { duration: 2200, easing: Easing.inOut(Easing.ease) }),
         withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.ease) })
       ),
       -1,
@@ -143,20 +115,30 @@ const EmptyPayoutIllustration = () => {
   }));
 
   return (
-    <View className="items-center justify-center py-2 px-4">
+    <View className="items-center justify-center px-4 py-4">
       <Animated.View style={animatedStyle} className="items-center justify-center">
         <Image
           source={require('../assets/images/payout_empty.png')}
-          style={{ width: 340, height: 290 }}
+          style={{ width: 260, height: 210 }}
           resizeMode="contain"
         />
       </Animated.View>
-      <Text className="mt-3 text-center font-bold text-lg text-slate-900">
-        No Payout History Yet
+      <Text className="mt-2 text-center font-bold text-lg text-slate-900">
+        {hasFilter ? 'No Matching Transactions' : 'No Payout History Yet'}
       </Text>
-      <Text className="mt-1.5 px-6 text-center text-xs leading-5 text-slate-500">
-        Your earnings, scheduled bank settlements, and completed transactions will be listed here automatically.
+      <Text className="mt-1 px-6 text-center text-xs leading-5 text-slate-500">
+        {hasFilter
+          ? 'No payout transactions match your current search or filter criteria.'
+          : 'Your earnings, bank settlements, and member pass transactions will appear here once captured.'}
       </Text>
+      {hasFilter && (
+        <TouchableOpacity
+          onPress={onReset}
+          activeOpacity={0.8}
+          className="mt-4 rounded-full bg-[#F6163C] px-5 py-2.5">
+          <Text className="font-bold text-xs text-white">Reset Filters</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -170,17 +152,97 @@ const PayoutHistory = () => {
     },
   });
 
-  // Upcoming Payout Card Background Animations
+  // Date Range States
+  const [datePreset, setDatePreset] = useState<PayoutDatePreset>('all');
+  const [customFrom, setCustomFrom] = useState<string | null>(null);
+  const [customTo, setCustomTo] = useState<string | null>(null);
+  const [showCustomModal, setShowCustomModal] = useState(false);
+
+  const activeRange = useMemo(
+    () => getPresetDateRange(datePreset, customFrom, customTo),
+    [datePreset, customFrom, customTo]
+  );
+
+  // Search & Filter States
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState<PayoutStatusFilter>('All');
+  const [selectedSort, setSelectedSort] = useState<PayoutSortOrder>('Newest');
+  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  // Live API Data
+  const {
+    summary,
+    settledPercentage,
+    isLoading: isSummaryLoading,
+    isFetching: isSummaryFetching,
+    error: summaryError,
+    refetch: refetchSummary,
+  } = usePayoutSummary(
+    activeRange.from && activeRange.to
+      ? { from: activeRange.from, to: activeRange.to }
+      : undefined
+  );
+
+  const {
+    transactions,
+    totalCount,
+    isLoading: isTxLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    error: txError,
+    refetch: refetchTransactions,
+  } = usePayoutTransactions({
+    pageSize: 20,
+    from: activeRange.from,
+    to: activeRange.to,
+  });
+
+  const filteredTransactions = useMemo(
+    () =>
+      filterAndSortPayoutTransactions(transactions, {
+        searchQuery,
+        statusFilter: selectedStatus,
+        sortOrder: selectedSort,
+      }),
+    [transactions, searchQuery, selectedStatus, selectedSort]
+  );
+
+  const handleRefresh = useCallback(async () => {
+    setManualRefreshing(true);
+    try {
+      await Promise.all([refetchSummary(), refetchTransactions()]);
+    } finally {
+      setManualRefreshing(false);
+    }
+  }, [refetchSummary, refetchTransactions]);
+
+  const handleOpenDetail = useCallback((item: PayoutTransactionItem) => {
+    router.push({
+      pathname: '/(tabs)/earningDetail',
+      params: buildTransactionDetailParams(item),
+    });
+  }, []);
+
+  const isFilterActive =
+    selectedStatus !== 'All' || selectedSort !== 'Newest' || searchQuery.trim().length > 0;
+
+  const clearTransactionFilters = () => {
+    setSearchQuery('');
+    setSelectedStatus('All');
+    setSelectedSort('Newest');
+  };
+
+  // Hero Card Ambient Background Animations
   const orb1TranslateX = useSharedValue(0);
   const orb1TranslateY = useSharedValue(0);
   const orb2TranslateX = useSharedValue(0);
   const orb2TranslateY = useSharedValue(0);
-  const shimmerTranslateX = useSharedValue(-250);
   const progressBarWidth = useSharedValue(0);
   const pulseScale = useSharedValue(1);
 
   useEffect(() => {
-    // Floating Glowing Orb 1
     orb1TranslateX.value = withRepeat(
       withSequence(
         withTiming(25, { duration: 3200, easing: Easing.inOut(Easing.ease) }),
@@ -197,8 +259,6 @@ const PayoutHistory = () => {
       -1,
       true
     );
-
-    // Floating Glowing Orb 2
     orb2TranslateX.value = withRepeat(
       withSequence(
         withTiming(-25, { duration: 3800, easing: Easing.inOut(Easing.ease) }),
@@ -215,21 +275,6 @@ const PayoutHistory = () => {
       -1,
       true
     );
-
-    // Continuous Shimmer Light Scan Sweep
-    shimmerTranslateX.value = withRepeat(
-      withTiming(450, { duration: 2800, easing: Easing.linear }),
-      -1,
-      false
-    );
-
-    // Smooth Spring Fill for Range Bar
-    progressBarWidth.value = withTiming(0.8, {
-      duration: 1400,
-      easing: Easing.out(Easing.quad),
-    });
-
-    // Thumb Pulse Animation
     pulseScale.value = withRepeat(
       withSequence(
         withTiming(1.4, { duration: 900, easing: Easing.inOut(Easing.ease) }),
@@ -238,24 +283,22 @@ const PayoutHistory = () => {
       -1,
       true
     );
-  }, []);
+  }, [orb1TranslateX, orb1TranslateY, orb2TranslateX, orb2TranslateY, pulseScale]);
+
+  useEffect(() => {
+    const targetFraction = Math.max(0.04, Math.min(1, settledPercentage / 100));
+    progressBarWidth.value = withTiming(settledPercentage > 0 ? targetFraction : 0, {
+      duration: 900,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [settledPercentage, progressBarWidth]);
 
   const orb1AnimStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: orb1TranslateX.value },
-      { translateY: orb1TranslateY.value },
-    ],
+    transform: [{ translateX: orb1TranslateX.value }, { translateY: orb1TranslateY.value }],
   }));
 
   const orb2AnimStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: orb2TranslateX.value },
-      { translateY: orb2TranslateY.value },
-    ],
-  }));
-
-  const shimmerAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shimmerTranslateX.value }],
+    transform: [{ translateX: orb2TranslateX.value }, { translateY: orb2TranslateY.value }],
   }));
 
   const progressAnimStyle = useAnimatedStyle(() => ({
@@ -263,172 +306,139 @@ const PayoutHistory = () => {
   }));
 
   const thumbAnimStyle = useAnimatedStyle(() => ({
-    left: `${progressBarWidth.value * 100 - 2}%`,
+    left: `${Math.max(0, Math.min(95, progressBarWidth.value * 100 - 2))}%`,
   }));
 
   const pulseAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulseScale.value }],
   }));
 
-  // Filter States
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  const [selectedYear, setSelectedYear] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState('All');
-  const [selectedSort, setSelectedSort] = useState('Newest');
+  const combinedError = summaryError || txError;
 
-  // Modal Temp States
-  const [tempYear, setTempYear] = useState('All');
-  const [tempStatus, setTempStatus] = useState('All');
-  const [tempSort, setTempSort] = useState('Newest');
+  const ListHeader = (
+    <View className="pt-1">
+      {/* Date Range Presets */}
+      <PayoutDatePresetBar
+        selectedPreset={datePreset}
+        rangeLabel={activeRange.label}
+        onSelectPreset={setDatePreset}
+        onOpenCustomPicker={() => setShowCustomModal(true)}
+      />
 
-  const openFilterModal = () => {
-    setTempYear(selectedYear);
-    setTempStatus(selectedStatus);
-    setTempSort(selectedSort);
-    setShowFilterModal(true);
-  };
-
-  const applyFilters = () => {
-    setSelectedYear(tempYear);
-    setSelectedStatus(tempStatus);
-    setSelectedSort(tempSort);
-    setShowFilterModal(false);
-  };
-
-  const clearAllFilters = () => {
-    setTempYear('All');
-    setTempStatus('All');
-    setTempSort('Newest');
-  };
-
-  const isFilterActive =
-    selectedYear !== 'All' || selectedStatus !== 'All' || selectedSort !== 'Newest';
-
-  const filteredData = useMemo(() => {
-    let result = [...ALL_PAYOUT_HISTORY];
-
-    if (selectedYear !== 'All') {
-      result = result.filter((item) => item.year === selectedYear);
-    }
-
-    if (selectedStatus !== 'All') {
-      result = result.filter((item) => item.status === selectedStatus);
-    }
-
-    if (selectedSort === 'Newest') {
-      result.sort((a, b) => b.rawDate.localeCompare(a.rawDate));
-    } else if (selectedSort === 'Oldest') {
-      result.sort((a, b) => a.rawDate.localeCompare(b.rawDate));
-    } else if (selectedSort === 'HighAmount') {
-      result.sort((a, b) => b.amountVal - a.amountVal);
-    } else if (selectedSort === 'LowAmount') {
-      result.sort((a, b) => a.amountVal - b.amountVal);
-    }
-
-    return result;
-  }, [selectedYear, selectedStatus, selectedSort]);
-
-  return (
-    <Container>
-      <View>
-        {/* Top Nav */}
-        <View className="flex-row items-center justify-between py-2">
-          <TouchableOpacity onPress={() => router.back()} className="p-1">
-            <ChevronLeft color="black" size={24} />
-          </TouchableOpacity>
-          <Text className="font-sans font-semibold text-base text-[#697281]">Payout Status</Text>
-          <TouchableOpacity className="p-1">
-            <Bell color="#EF4444" size={24} fill="#EF4444" />
+      {/* Error Banner if API fails */}
+      {combinedError && (
+        <View className="mb-4 flex-row items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3">
+          <View className="flex-1 pr-3">
+            <Text className="font-bold text-xs text-rose-800">Unable to load latest payout data</Text>
+            <Text className="mt-0.5 text-[11px] text-rose-600" numberOfLines={2}>
+              {combinedError instanceof Error ? combinedError.message : 'Please check your connection'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleRefresh}
+            activeOpacity={0.8}
+            className="rounded-xl bg-[#F6163C] px-3 py-1.5">
+            <Text className="font-bold text-xs text-white">Retry</Text>
           </TouchableOpacity>
         </View>
+      )}
 
-        {/* Upcoming Payout Card with Next-Level Animated Background & Range */}
-        <View className="relative mt-2 overflow-hidden rounded-3xl border border-rose-200/80 bg-white p-5 shadow-lg shadow-rose-100/50">
-          {/* Soft Gradient Background */}
-          <LinearGradient
-            colors={['#FFFFFF', '#FFF1F2', '#FEF2F2', '#FFFFFF']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
+      {/* Hero Payout Card with Ambient Animations & Live Settlement Progress */}
+      <View className="relative mb-4 overflow-hidden rounded-3xl border border-rose-200/80 bg-white p-5 shadow-lg shadow-rose-100/50">
+        <LinearGradient
+          colors={['#FFFFFF', '#FFF1F2', '#FEF2F2', '#FFFFFF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
 
-          {/* Background Floating Animated Glowing Orbs */}
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                top: -30,
-                right: -30,
-                width: 170,
-                height: 170,
-                borderRadius: 85,
-                backgroundColor: '#FECDD3',
-                opacity: 0.6,
-              },
-              orb1AnimStyle,
-            ]}
-          />
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                bottom: -40,
-                left: -20,
-                width: 190,
-                height: 190,
-                borderRadius: 95,
-                backgroundColor: '#FFE4E6',
-                opacity: 0.7,
-              },
-              orb2AnimStyle,
-            ]}
-          />
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              top: -30,
+              right: -30,
+              width: 170,
+              height: 170,
+              borderRadius: 85,
+              backgroundColor: '#FECDD3',
+              opacity: 0.6,
+            },
+            orb1AnimStyle,
+          ]}
+        />
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              bottom: -40,
+              left: -20,
+              width: 190,
+              height: 190,
+              borderRadius: 95,
+              backgroundColor: '#FFE4E6',
+              opacity: 0.7,
+            },
+            orb2AnimStyle,
+          ]}
+        />
 
-          {/* Card Content */}
-          <View className="relative z-10">
-            {/* Top Info Row */}
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <View className="mr-2 h-2.5 w-2.5 rounded-full bg-[#EF4444]" />
-                <Text className="font-semibold text-sm tracking-wide text-gray-700">
-                  Upcoming Payout
+        <View className="relative z-10">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center">
+              <View className="mr-2 h-2.5 w-2.5 rounded-full bg-[#EF4444]" />
+              <Text className="font-semibold text-sm tracking-wide text-gray-700">
+                Net Earned ({activeRange.label})
+              </Text>
+            </View>
+            <View className="flex-row items-center">
+              <View className="flex-row items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1">
+                <Sparkles size={12} color="#059669" />
+                <Text className="ml-1 font-bold text-[11px] text-emerald-700">
+                  {settledPercentage}% Settled
                 </Text>
               </View>
-              <View className="flex-row items-center">
-                <View className="flex-row items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1">
-                  <Sparkles size={12} color="#059669" />
-                  <Text className="ml-1 font-bold text-[11px] text-emerald-700">Processing (0%)</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => router.push('/DownloadScreen')}
-                  activeOpacity={0.7}
-                  className="ml-2 rounded-full border border-gray-200 bg-white p-2 shadow-sm">
-                  <Download size={17} color="#475569" />
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                onPress={() =>
+                  router.push({
+                    pathname: '/DownloadScreen',
+                    params: {
+                      from: activeRange.from || '',
+                      to: activeRange.to || '',
+                      label: activeRange.label,
+                    },
+                  })
+                }
+                activeOpacity={0.7}
+                className="ml-2 rounded-full border border-gray-200 bg-white p-2 shadow-sm">
+                <Download size={17} color="#475569" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View className="my-3 flex-row items-baseline justify-between">
+            <Text className="font-extrabold text-4xl tracking-tight text-gray-900">
+              {formatPayoutCurrency(summary.netEarned, summary.currency)}
+            </Text>
+            <Text className="font-semibold text-xs text-gray-500">
+              {summary.transactionCount} {summary.transactionCount === 1 ? 'Txn' : 'Txns'}
+            </Text>
+          </View>
+
+          {/* Animated Settlement Progress Bar */}
+          <View className="relative my-3">
+            <View className="h-3.5 w-full overflow-hidden rounded-full border border-rose-200/60 bg-rose-50/80">
+              <Animated.View style={[{ height: '100%', borderRadius: 9999 }, progressAnimStyle]}>
+                <LinearGradient
+                  colors={['#EF4444', '#F43F5E', '#FB7185']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ width: '100%', height: '100%' }}
+                />
+              </Animated.View>
             </View>
 
-            {/* Payout Amount */}
-            <View className="my-3 flex-row items-baseline justify-between">
-              <Text className="font-extrabold text-4xl tracking-tight text-gray-900">₹0</Text>
-              <Text className="font-medium text-xs text-gray-500">Limit: ₹30</Text>
-            </View>
-
-            {/* Animated Range Bar Section */}
-            <View className="relative my-3">
-              {/* Range Bar Track */}
-              <View className="h-3.5 w-full overflow-hidden rounded-full border border-rose-200/60 bg-rose-50/80">
-                <Animated.View style={[{ height: '100%', borderRadius: 9999 }, progressAnimStyle]}>
-                  <LinearGradient
-                    colors={['#EF4444', '#F43F5E', '#FB7185']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ width: '100%', height: '100%' }}
-                  />
-                </Animated.View>
-              </View>
-
-              {/* Pulsing Thumb Indicator */}
+            {settledPercentage > 0 && (
               <Animated.View
                 style={[
                   {
@@ -456,241 +466,198 @@ const PayoutHistory = () => {
                 />
                 <View className="h-4 w-4 rounded-full border-2 border-white bg-[#EF4444] shadow-md" />
               </Animated.View>
-            </View>
+            )}
+          </View>
 
-            {/* Range Percentage & Milestone Info */}
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <Text className="text-xs font-semibold text-gray-500">Completed: </Text>
-                <Text className="text-xs font-bold text-gray-900">0%</Text>
-              </View>
-              <View className="flex-row items-center">
-                <Text className="text-xs font-semibold text-gray-500">Est. Release: </Text>
-                <Text className="text-xs font-bold text-emerald-600">Jan 31</Text>
-              </View>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center">
+              <Text className="text-xs font-semibold text-gray-500">Settled: </Text>
+              <Text className="text-xs font-bold text-emerald-600">
+                {formatPayoutCurrency(summary.settledToBank, summary.currency)}
+              </Text>
             </View>
+            <View className="flex-row items-center">
+              <Text className="text-xs font-semibold text-gray-500">Pending: </Text>
+              <Text className="text-xs font-bold text-amber-600">
+                {formatPayoutCurrency(summary.pending, summary.currency)}
+              </Text>
+            </View>
+          </View>
 
-            <Button
-              className="mt-4 bg-[#EF4444]"
-              title={'Withdrawal'}
-              onPress={() => router.push('/ManageBankScreen')}
-            />
+          <Button
+            className="mt-4 bg-[#EF4444]"
+            title="Manage Bank & Withdrawals"
+            onPress={() => router.push('/ManageBankScreen')}
+          />
+        </View>
+      </View>
+
+      {/* Complete 6-metric Totals Breakdown Card */}
+      <PayoutTotalsBreakdownCard
+        summary={summary}
+        isLoading={isSummaryLoading || isSummaryFetching}
+        periodLabel={activeRange.label}
+      />
+
+      {/* Transactions Section Header */}
+      <View className="mb-3 mt-2 flex-row items-center justify-between">
+        <View className="flex-row items-center gap-2">
+          <Text className="font-bold text-base text-[#1C1C1C]">Transactions</Text>
+          <View className="rounded-full bg-slate-100 px-2.5 py-0.5">
+            <Text className="font-bold text-xs text-slate-600">
+              {isFilterActive ? filteredTransactions.length : totalCount}
+            </Text>
           </View>
         </View>
 
-        {/* List Title & Filter Button */}
-        <View className="mb-4 mt-8 flex-row items-center justify-between">
-          <Text className="font-medium font-sans text-base leading-6 text-[#1C1C1C]">
-            Payout history
-          </Text>
-          <TouchableOpacity
-            onPress={openFilterModal}
-            activeOpacity={0.7}
-            className={`flex-row items-center rounded-full border px-4 py-2.5 ${
-              isFilterActive ? 'border-[#EF4444] bg-red-50' : 'border-gray-200 bg-white'
+        <TouchableOpacity
+          onPress={() => setShowFilterModal(true)}
+          activeOpacity={0.7}
+          className={`flex-row items-center rounded-full border px-3.5 py-2 ${
+            selectedStatus !== 'All' || selectedSort !== 'Newest'
+              ? 'border-[#EF4444] bg-red-50'
+              : 'border-gray-200 bg-white'
+          }`}>
+          <SlidersHorizontal
+            size={15}
+            color={selectedStatus !== 'All' || selectedSort !== 'Newest' ? '#EF4444' : '#1C1C1C'}
+          />
+          <Text
+            className={`ml-1.5 font-semibold text-xs ${
+              selectedStatus !== 'All' || selectedSort !== 'Newest'
+                ? 'text-[#EF4444]'
+                : 'text-[#1C1C1C]'
             }`}>
-            <SlidersHorizontal size={17} color={isFilterActive ? '#EF4444' : '#1C1C1C'} />
-            <Text
-              className={`ml-2 font-medium text-sm ${
-                isFilterActive ? 'text-[#EF4444]' : 'text-[#1C1C1C]'
-              }`}>
-              {isFilterActive ? 'Filter (Active)' : 'Filter'}
-            </Text>
-            {isFilterActive && <View className="ml-1.5 h-2 w-2 rounded-full bg-[#EF4444]" />}
+            Filter
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Search Bar */}
+      <View className="mb-4 flex-row items-center rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3.5 h-11">
+        <Ionicons name="search-outline" size={17} color="#64748B" />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search member, plan, or reference ID..."
+          placeholderTextColor="#94A3B8"
+          className="ml-2.5 flex-1 text-xs font-semibold text-slate-800"
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <Ionicons name="close-circle" size={17} color="#94A3B8" />
           </TouchableOpacity>
-        </View>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <Container>
+      {/* Top Nav */}
+      <View className="flex-row items-center justify-between py-2">
+        <TouchableOpacity onPress={() => router.back()} className="p-1">
+          <ChevronLeft color="black" size={24} />
+        </TouchableOpacity>
+        <Text className="font-sans font-semibold text-base text-[#697281]">Payout Status</Text>
+        <TouchableOpacity onPress={() => router.push('/notification')} className="p-1">
+          <Bell color="#EF4444" size={22} fill="#EF4444" />
+        </TouchableOpacity>
       </View>
 
       <Animated.FlatList
         className="flex-1"
-        data={filteredData}
+        data={filteredTransactions}
         keyExtractor={(item) => item.id}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: Platform.OS === 'ios' ? 40 : 20,
+        ListHeaderComponent={ListHeader}
+        refreshControl={
+          <RefreshControl
+            refreshing={manualRefreshing}
+            onRefresh={handleRefresh}
+            colors={['#F6163C']}
+            tintColor="#F6163C"
+          />
+        }
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) {
+            fetchNextPage();
+          }
         }}
-        ListEmptyComponent={<EmptyPayoutIllustration />}
+        onEndReachedThreshold={0.35}
+        contentContainerStyle={{
+          paddingBottom: Platform.OS === 'ios' ? 32 : 24,
+        }}
+        ListEmptyComponent={
+          isTxLoading ? (
+            <View className="items-center justify-center py-12">
+              <ActivityIndicator size="large" color="#F6163C" />
+              <Text className="mt-3 text-xs font-medium text-slate-500">
+                Loading transactions...
+              </Text>
+            </View>
+          ) : (
+            <EmptyPayoutIllustration
+              hasFilter={isFilterActive}
+              onReset={clearTransactionFilters}
+            />
+          )
+        }
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View className="items-center py-4">
+              <ActivityIndicator size="small" color="#F6163C" />
+            </View>
+          ) : hasNextPage ? (
+            <TouchableOpacity
+              onPress={() => fetchNextPage()}
+              className="my-2 items-center rounded-xl border border-slate-200 bg-slate-50 py-2.5">
+              <Text className="font-bold text-xs text-slate-700">Load More Transactions</Text>
+            </TouchableOpacity>
+          ) : filteredTransactions.length > 0 ? (
+            <Text className="py-3 text-center text-[11px] font-medium text-slate-400">
+              Showing {filteredTransactions.length} of {totalCount} transactions
+            </Text>
+          ) : undefined
+        }
         renderItem={({ item, index }) => (
-          <PayoutHistoryItem item={item} index={index} scrollY={scrollY} />
+          <AnimatedTransactionWrapper
+            item={item}
+            index={index}
+            scrollY={scrollY}
+            onPress={handleOpenDetail}
+          />
         )}
       />
 
-      {/* Filter Bottom Sheet Modal */}
-      <Modal
-        animationType="slide"
-        transparent
-        presentationStyle="overFullScreen"
-        statusBarTranslucent
-        navigationBarTranslucent
+      {/* Custom Date Range Calendar Modal */}
+      <PayoutCustomRangeModal
+        visible={showCustomModal}
+        initialFrom={customFrom}
+        initialTo={customTo}
+        onClose={() => setShowCustomModal(false)}
+        onApply={(fromYmd, toYmd) => {
+          setCustomFrom(fromYmd);
+          setCustomTo(toYmd);
+          setDatePreset('custom');
+        }}
+      />
+
+      {/* Filter & Sort Modal */}
+      <PayoutFilterSheetModal
         visible={showFilterModal}
-        onRequestClose={() => setShowFilterModal(false)}>
-        <TouchableWithoutFeedback onPress={() => setShowFilterModal(false)}>
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback>
-              <View style={[styles.modalContent, { paddingBottom: 0 }]}>
-                {/* Pull Handle */}
-                <View style={styles.pullHandle} />
-
-                {/* Modal Header */}
-                <View className="mb-4 flex-row items-center justify-between">
-                  <Text className="font-bold text-xl text-slate-900">Filter Payouts</Text>
-                  <TouchableOpacity onPress={clearAllFilters} activeOpacity={0.7}>
-                    <Text className="font-bold text-sm text-[#EF4444]">Clear All</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Scrollable Filter Options */}
-                <ScrollView showsVerticalScrollIndicator={false} className="max-h-[360px]">
-                  {/* Filter by Year */}
-                  <View className="mb-5">
-                    <Text className="mb-3 font-bold text-xs uppercase tracking-wider text-slate-400">
-                      Year / Time Period
-                    </Text>
-                    <View className="flex-row flex-wrap gap-2">
-                      {[
-                        { label: 'All Time', value: 'All' },
-                        { label: '2026', value: '2026' },
-                        { label: '2025', value: '2025' },
-                      ].map((yearOpt) => {
-                        const isSelected = tempYear === yearOpt.value;
-                        return (
-                          <TouchableOpacity
-                            key={yearOpt.value}
-                            onPress={() => setTempYear(yearOpt.value)}
-                            activeOpacity={0.7}
-                            style={isSelected ? styles.pillActive : styles.pillInactive}
-                            className="rounded-full border px-4 py-2">
-                            <Text
-                              style={isSelected ? styles.pillTextActive : styles.pillTextInactive}
-                              className="font-semibold text-xs">
-                              {yearOpt.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  {/* Filter by Status */}
-                  <View className="mb-5">
-                    <Text className="mb-3 font-bold text-xs uppercase tracking-wider text-slate-400">
-                      Payout Status
-                    </Text>
-                    <View className="flex-row flex-wrap gap-2">
-                      {[
-                        { label: 'All Statuses', value: 'All' },
-                        { label: 'Paid Out', value: 'Paid Out' },
-                        { label: 'Processing', value: 'Processing' },
-                        { label: 'Pending', value: 'Pending' },
-                      ].map((statusOpt) => {
-                        const isSelected = tempStatus === statusOpt.value;
-                        return (
-                          <TouchableOpacity
-                            key={statusOpt.value}
-                            onPress={() => setTempStatus(statusOpt.value)}
-                            activeOpacity={0.7}
-                            style={isSelected ? styles.pillActive : styles.pillInactive}
-                            className="rounded-full border px-4 py-2">
-                            <Text
-                              style={isSelected ? styles.pillTextActive : styles.pillTextInactive}
-                              className="font-semibold text-xs">
-                              {statusOpt.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  {/* Sort By */}
-                  <View className="mb-4">
-                    <Text className="mb-3 font-bold text-xs uppercase tracking-wider text-slate-400">
-                      Sort By
-                    </Text>
-                    <View className="flex-row flex-wrap gap-2">
-                      {[
-                        { label: 'Newest First', value: 'Newest' },
-                        { label: 'Oldest First', value: 'Oldest' },
-                        { label: 'Highest Amount', value: 'HighAmount' },
-                        { label: 'Lowest Amount', value: 'LowAmount' },
-                      ].map((sortOpt) => {
-                        const isSelected = tempSort === sortOpt.value;
-                        return (
-                          <TouchableOpacity
-                            key={sortOpt.value}
-                            onPress={() => setTempSort(sortOpt.value)}
-                            activeOpacity={0.7}
-                            style={isSelected ? styles.pillActive : styles.pillInactive}
-                            className="rounded-full border px-4 py-2">
-                            <Text
-                              style={isSelected ? styles.pillTextActive : styles.pillTextInactive}
-                              className="font-semibold text-xs">
-                              {sortOpt.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-                </ScrollView>
-
-                {/* Fixed Footer with Apply Button */}
-                <View className="pt-3 border-t border-gray-100">
-                  <TouchableOpacity
-                    onPress={applyFilters}
-                    activeOpacity={0.8}
-                    className="h-14 w-full flex-row items-center justify-center rounded-2xl bg-primary">
-                    <Text className="font-bold text-base text-white">Apply Filters</Text>
-                  </TouchableOpacity>
-                </View>
-                <BottomSafeSpacer extraBottom={24} />
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        selectedStatus={selectedStatus}
+        selectedSort={selectedSort}
+        onClose={() => setShowFilterModal(false)}
+        onApply={(status, sort) => {
+          setSelectedStatus(status);
+          setSelectedSort(sort);
+        }}
+      />
     </Container>
   );
 };
-
-const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-  },
-  pullHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  pillActive: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#EF4444',
-  },
-  pillInactive: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-  },
-  pillTextActive: {
-    color: '#EF4444',
-  },
-  pillTextInactive: {
-    color: '#475569',
-  },
-});
 
 export default PayoutHistory;

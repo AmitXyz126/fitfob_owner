@@ -114,6 +114,8 @@ export default function Layout() {
       queryClient.invalidateQueries({ queryKey: ['today-checkins'] });
       queryClient.invalidateQueries({ queryKey: ['trial-settings'] });
       queryClient.invalidateQueries({ queryKey: ['trial-guests'] });
+      queryClient.invalidateQueries({ queryKey: ['payout-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['payout-transactions'] });
     };
 
     const unsubscribe = setupNotificationListeners(
