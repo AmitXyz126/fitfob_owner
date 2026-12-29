@@ -163,9 +163,11 @@ export default function OnBoarding4_List({ onAddMore, onNext }: Props) {
     <View className="flex-1 bg-white px-0.5">
       {/* Header */}
       <View className="mb-5">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-bold text-2xl text-slate-900">Uploaded Documents</Text>
-          <View className="flex-row items-center rounded-full bg-emerald-50 px-2.5 py-1 border border-emerald-200">
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text className="font-bold text-[22px] text-slate-900 shrink">
+            Uploaded Documents
+          </Text>
+          <View className="flex-row items-center rounded-full bg-emerald-50 px-2.5 py-1 border border-emerald-200 shrink-0">
             <Ionicons name="shield-checkmark" size={13} color="#10B981" />
             <Text className="ml-1 text-xs font-bold text-emerald-700">
               {docList.length} Verified

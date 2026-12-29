@@ -575,15 +575,17 @@ const ClubPhotosScreen = () => {
   return (
     <Container>
       {/* Top Navigation Header */}
-      <View className="flex-row items-center justify-between py-3 border-b border-slate-100 mb-2">
+      <View className="flex-row items-center justify-between gap-2 py-3 border-b border-slate-100 mb-2">
         <TouchableOpacity
           onPress={() => router.back()}
-          className="h-10 w-10 items-center justify-center rounded-full bg-slate-100/80"
+          className="h-10 w-10 items-center justify-center rounded-full bg-slate-100/80 shrink-0"
           activeOpacity={0.7}>
           <Ionicons name="chevron-back" size={22} color="#1E293B" />
         </TouchableOpacity>
-        <Text className="font-bold text-[18px] text-slate-800">Club Photos</Text>
-        <View className="flex-row items-center rounded-full bg-rose-50 px-3 py-1 border border-rose-100">
+        <Text className="flex-1 text-center font-bold text-[18px] text-slate-800" numberOfLines={1}>
+          Club Photos
+        </Text>
+        <View className="flex-row items-center rounded-full bg-rose-50 px-3 py-1 border border-rose-100 shrink-0">
           <Ionicons name="images" size={13} color="#F6163C" />
           <Text className="ml-1 text-xs font-bold text-[#F6163C]">
             {localPhotos.length} / {MAX_PHOTOS}
@@ -621,18 +623,27 @@ const ClubPhotosScreen = () => {
               (deletingDocId === String(photo.documentId) || deletingDocId === String(photo.id));
 
             if (photo) {
-              // Filled Photo Card (Exact UI as OnBoarding5)
+              // Filled Photo Card
               const imageUri = normalizeUrl(photo.url || photo.fileUrl || photo.raw || photo);
 
               return (
                 <View
                   key={photo.documentId || index}
-                  className={`mb-4 ${isHero ? 'w-full' : 'w-[48%]'
-                    } overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm`}>
+                  style={{
+                    shadowColor: '#0F172A',
+                    shadowOpacity: 0.06,
+                    shadowOffset: { width: 0, height: 3 },
+                    shadowRadius: 8,
+                    elevation: 2,
+                  }}
+                  className={`mb-3.5 ${
+                    isHero ? 'w-full rounded-3xl' : 'w-[48.2%] rounded-2xl'
+                  } overflow-hidden border border-slate-200/90 bg-white`}>
                   {/* Image Box */}
                   <View
-                    className={`${isHero ? 'h-52' : 'h-36'
-                      } w-full overflow-hidden bg-slate-100 relative`}>
+                    className={`${
+                      isHero ? 'h-48' : 'h-32'
+                    } w-full overflow-hidden bg-slate-100 relative`}>
                     {imageUri ? (
                       <Image
                         source={{ uri: imageUri }}
@@ -642,72 +653,126 @@ const ClubPhotosScreen = () => {
                       />
                     ) : (
                       <View className="flex-1 items-center justify-center bg-slate-100">
-                        <Ionicons name="image-outline" size={32} color="#94A3B8" />
+                        <Ionicons name="image-outline" size={30} color="#94A3B8" />
                       </View>
                     )}
 
-                    {/* Top Right Status / Delete Button */}
+                    {/* Top Left Slot Badge */}
+                    <View
+                      style={{ maxWidth: '72%' }}
+                      className="absolute left-2.5 top-2.5 flex-row items-center rounded-full bg-slate-900/75 px-2.5 py-1">
+                      {isHero && (
+                        <Ionicons
+                          name="star"
+                          size={10}
+                          color="#FBBF24"
+                          style={{ marginRight: 4 }}
+                        />
+                      )}
+                      <Text numberOfLines={1} className="text-[10px] font-bold text-white">
+                        {isHero ? 'Cover Photo' : `Photo #${index + 1}`}
+                      </Text>
+                    </View>
+
+                    {/* Top Right Status / Crisp White Delete Button */}
                     {photo.isUploading ? (
-                      <View className="absolute right-2.5 top-2.5 flex-row items-center rounded-full bg-black/70 px-2.5 py-1 shadow-sm">
+                      <View className="absolute right-2.5 top-2.5 flex-row items-center rounded-full bg-slate-900/80 px-2.5 py-1">
                         <ActivityIndicator
                           size="small"
                           color="#FFF"
                           style={{ transform: [{ scale: 0.65 }] }}
                         />
-                        <Text className="text-[10px] font-bold text-white ml-1">Saving...</Text>
+                        <Text className="text-[10px] font-bold text-white ml-1">Saving</Text>
                       </View>
                     ) : (
                       <TouchableOpacity
                         onPress={() => handleDeletePhoto(photo)}
                         disabled={isDeletingThis}
                         activeOpacity={0.8}
-                        className="absolute right-2.5 top-2.5 h-7 w-7 items-center justify-center rounded-full bg-rose-600/90 shadow-sm">
+                        style={{
+                          shadowColor: '#000',
+                          shadowOpacity: 0.15,
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowRadius: 4,
+                          elevation: 3,
+                        }}
+                        className="absolute right-2.5 top-2.5 h-8 w-8 items-center justify-center rounded-full bg-white/95">
                         {isDeletingThis ? (
-                          <ActivityIndicator size="small" color="white" />
+                          <ActivityIndicator size="small" color="#F6163C" />
                         ) : (
-                          <Ionicons name="trash" size={14} color="white" />
+                          <Ionicons name="trash-outline" size={15} color="#F6163C" />
                         )}
                       </TouchableOpacity>
                     )}
-
-                    {/* Photo Index Tag */}
-                    <View className="absolute bottom-2 left-2.5 rounded-full bg-black/60 px-2.5 py-0.5">
-                      <Text className="text-[10px] font-semibold text-white">
-                        {isHero ? '#1 Main Photo' : `#${index + 1}`}
-                      </Text>
-                    </View>
                   </View>
 
-                  {/* Caption / Description Display */}
-                  <View className="flex-row items-center border-t border-slate-100 bg-white px-3 py-2.5">
-                    <Ionicons name="chatbox-ellipses-outline" size={14} color="#F6163C" />
-                    <Text
-                      className="ml-2 flex-1 text-xs font-semibold text-slate-800"
-                      numberOfLines={1}>
-                      {photo.imageInfo || 'Gym Facility'}
-                    </Text>
+                  {/* Caption Display Bar */}
+                  <View className="flex-row items-center justify-between border-t border-slate-100 bg-white px-3 py-2.5">
+                    <View className="flex-row items-center flex-1 mr-1.5">
+                      <View className="h-6 w-6 items-center justify-center rounded-lg bg-rose-50 mr-2 shrink-0">
+                        <Ionicons name="location-outline" size={13} color="#F6163C" />
+                      </View>
+                      <Text
+                        className="flex-1 text-xs font-bold text-slate-800"
+                        numberOfLines={1}>
+                        {photo.imageInfo || 'Gym Facility'}
+                      </Text>
+                    </View>
+                    <Ionicons name="checkmark-circle" size={15} color="#10B981" />
                   </View>
                 </View>
               );
             }
 
-            // Empty Slot Box (Direct Tap to Upload)
+            // Empty Slot Card (Hero Cover vs Compact 2-Column Grid)
+            if (isHero) {
+              return (
+                <TouchableOpacity
+                  key={`empty_slot_${index}`}
+                  onPress={handleSelectSource}
+                  activeOpacity={0.75}
+                  className="mb-3.5 w-full overflow-hidden rounded-3xl border-2 border-dashed border-rose-300">
+                  <LinearGradient
+                    colors={['#FFF5F7', '#FFFFFF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    className="h-44 items-center justify-center px-4">
+                    <View className="mb-2.5 h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 border border-rose-200">
+                      <Ionicons name="camera" size={24} color="#F6163C" />
+                    </View>
+                    <Text className="font-bold text-[15px] text-slate-900">
+                      Add Cover Photo
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-slate-500 font-medium text-center">
+                      Tap to upload your gym&apos;s main photo
+                    </Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              );
+            }
+
             return (
               <TouchableOpacity
                 key={`empty_slot_${index}`}
                 onPress={handleSelectSource}
-                activeOpacity={0.7}
-                className={`mb-4 ${isHero ? 'w-full h-52' : 'w-[48%] h-44'
-                  } items-center justify-center rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/40 p-3`}>
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-rose-100 mb-1.5">
-                  <Ionicons name="camera" size={22} color="#F6163C" />
+                activeOpacity={0.75}
+                className="mb-3.5 w-[48.2%] h-36 justify-between rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-3">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[11px] font-bold text-slate-400">#{index + 1}</Text>
+                  <View className="rounded-full bg-rose-50 px-2 py-0.5">
+                    <Text className="text-[9.5px] font-bold text-[#F6163C]">Photo</Text>
+                  </View>
                 </View>
-                <Text className="font-bold text-xs text-center text-slate-800">
-                  {isHero ? '+ Add Main Photo #1' : `+ Add Photo #${index + 1}`}
-                </Text>
-                <Text className="mt-0.5 text-[10px] text-center text-slate-400">
-                  With description
-                </Text>
+
+                <View className="items-center justify-center my-auto">
+                  <View className="h-10 w-10 items-center justify-center rounded-xl mb-1.5 bg-white border border-slate-200/80">
+                    <Ionicons name="add" size={22} color="#F6163C" />
+                  </View>
+                  <Text className="font-bold text-xs text-center text-slate-800">Add Photo</Text>
+                  <Text className="mt-0.5 text-[10px] text-slate-400 text-center">
+                    With area caption
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -764,13 +829,12 @@ const ClubPhotosScreen = () => {
                   <Ionicons name="images" size={22} color="#F6163C" />
                 </View>
                 <View style={{ marginLeft: 12, flex: 1, justifyContent: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E293B' }}>
                       Show More Photo Slots
                     </Text>
                     <View
                       style={{
-                        marginLeft: 8,
                         borderRadius: 999,
                         backgroundColor: '#F6163C',
                         paddingHorizontal: 8,

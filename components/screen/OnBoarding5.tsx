@@ -568,37 +568,86 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
   const visibleSlotsCount = showMore ? MAX_PHOTOS : INITIAL_SLOTS_COUNT;
   const slots = Array.from({ length: visibleSlotsCount }, (_, idx) => localPhotos[idx] || null);
 
+  const isRequirementMet = localPhotos.length >= MIN_REQUIRED_PHOTOS;
+  const requiredProgressPct = Math.min(100, Math.round((localPhotos.length / MIN_REQUIRED_PHOTOS) * 100));
+
   return (
     <View className="flex-1 bg-white">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 36, paddingHorizontal: 2 }}>
-        {/* Title Header */}
-        <View className="mt-2 mb-5">
-          <View className="flex-row items-center justify-between">
-            <Text className="font-bold text-[24px] text-slate-900">Upload Club Photos</Text>
-            <View
-              className={`flex-row items-center rounded-full px-3 py-1 border ${
-                localPhotos.length >= MIN_REQUIRED_PHOTOS
-                  ? 'bg-emerald-50 border-emerald-200'
-                  : 'bg-rose-50 border-rose-200'
-              }`}>
-              <Ionicons
-                name={localPhotos.length >= MIN_REQUIRED_PHOTOS ? 'checkmark-circle' : 'images'}
-                size={13}
-                color={localPhotos.length >= MIN_REQUIRED_PHOTOS ? '#10B981' : '#F6163C'}
-              />
-              <Text
-                className={`ml-1.5 text-xs font-bold ${
-                  localPhotos.length >= MIN_REQUIRED_PHOTOS ? 'text-emerald-700' : 'text-rose-600'
+        {/* Clean Full-Width Title & Subtitle */}
+        <View className="mt-1 mb-4">
+          <Text className="font-bold text-[24px] tracking-tight text-slate-900">
+            Upload Club Photos
+          </Text>
+          <Text className="mt-1 text-[13px] leading-5 text-slate-500 font-medium">
+            Showcase your gym zones, equipment, and ambiance so members know what to expect.
+          </Text>
+
+          {/* Dedicated Photo Progress Card (no crowding on any screen width) */}
+          <View
+            className={`mt-3.5 rounded-2xl border p-3.5 ${
+              isRequirementMet
+                ? 'border-emerald-200 bg-emerald-50/60'
+                : 'border-rose-200/80 bg-rose-50/50'
+            }`}>
+            <View className="flex-row items-center justify-between gap-2">
+              <View className="flex-row items-center flex-1">
+                <View
+                  className={`h-8 w-8 items-center justify-center rounded-xl mr-2.5 shrink-0 ${
+                    isRequirementMet ? 'bg-emerald-500' : 'bg-[#F6163C]'
+                  }`}>
+                  <Ionicons
+                    name={isRequirementMet ? 'checkmark-done' : 'camera'}
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text
+                    className={`text-[13px] font-bold ${
+                      isRequirementMet ? 'text-emerald-900' : 'text-slate-900'
+                    }`}
+                    numberOfLines={1}>
+                    {isRequirementMet
+                      ? 'Minimum Photos Added'
+                      : `Add ${MIN_REQUIRED_PHOTOS - localPhotos.length} More Required ${
+                          MIN_REQUIRED_PHOTOS - localPhotos.length === 1 ? 'Photo' : 'Photos'
+                        }`}
+                  </Text>
+                  <Text className="text-[11px] text-slate-500 font-medium" numberOfLines={1}>
+                    Min {MIN_REQUIRED_PHOTOS} required • Up to {MAX_PHOTOS} photos
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                className={`rounded-full px-2.5 py-1 border shrink-0 ${
+                  isRequirementMet
+                    ? 'bg-white border-emerald-200'
+                    : 'bg-white border-rose-200'
                 }`}>
-                {localPhotos.length} / {MAX_PHOTOS} ({localPhotos.length < MIN_REQUIRED_PHOTOS ? `Min ${MIN_REQUIRED_PHOTOS} Req` : 'Required'})
-              </Text>
+                <Text
+                  className={`text-[11px] font-extrabold ${
+                    isRequirementMet ? 'text-emerald-700' : 'text-[#F6163C]'
+                  }`}>
+                  {localPhotos.length} / {MAX_PHOTOS}
+                </Text>
+              </View>
+            </View>
+
+            {/* Thin Progress Bar */}
+            <View className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/90">
+              <View
+                style={{
+                  width: `${requiredProgressPct}%`,
+                  backgroundColor: isRequirementMet ? '#10B981' : '#F6163C',
+                }}
+                className="h-full rounded-full"
+              />
             </View>
           </View>
-          <Text className="mt-1.5 text-sm text-slate-500 font-medium">
-            Upload clear photos with captions. Minimum {MIN_REQUIRED_PHOTOS} required (up to {MAX_PHOTOS} photos allowed).
-          </Text>
         </View>
 
         {/* Initial Loading Indicator */}
@@ -611,10 +660,11 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
           </View>
         )}
 
-        {/* Boxes Initially (Expands to 17 on Show More) */}
+        {/* Photo Cards Grid */}
         <View className="flex-row flex-wrap justify-between">
           {slots.map((photo, index) => {
             const isHero = index === 0;
+            const isRequiredSlot = index < MIN_REQUIRED_PHOTOS;
             const isDeletingThis =
               photo &&
               (deletingDocId === String(photo.documentId) || deletingDocId === String(photo.id));
@@ -624,12 +674,21 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
               return (
                 <View
                   key={photo.documentId || index}
-                  className={`mb-4 ${isHero ? 'w-full' : 'w-[48%]'
-                    } overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm`}>
+                  style={{
+                    shadowColor: '#0F172A',
+                    shadowOpacity: 0.06,
+                    shadowOffset: { width: 0, height: 3 },
+                    shadowRadius: 8,
+                    elevation: 2,
+                  }}
+                  className={`mb-3.5 ${
+                    isHero ? 'w-full rounded-3xl' : 'w-[48.2%] rounded-2xl'
+                  } overflow-hidden border border-slate-200/90 bg-white`}>
                   {/* Image Box */}
                   <View
-                    className={`${isHero ? 'h-52' : 'h-36'
-                      } w-full overflow-hidden bg-slate-100 relative`}>
+                    className={`${
+                      isHero ? 'h-48' : 'h-32'
+                    } w-full overflow-hidden bg-slate-100 relative`}>
                     {(() => {
                       const imageUri = normalizePhotoUrl(photo.url || photo.fileUrl || photo.raw || photo);
                       return imageUri ? (
@@ -641,93 +700,160 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
                         />
                       ) : (
                         <View className="flex-1 items-center justify-center bg-slate-100">
-                          <Ionicons name="image-outline" size={32} color="#94A3B8" />
+                          <Ionicons name="image-outline" size={30} color="#94A3B8" />
                         </View>
                       );
                     })()}
 
-                    {/* Top Right Status / Delete Button */}
+                    {/* Top Left Slot Badge */}
+                    <View
+                      style={{ maxWidth: '72%' }}
+                      className="absolute left-2.5 top-2.5 flex-row items-center rounded-full bg-slate-900/75 px-2.5 py-1">
+                      {isHero && (
+                        <Ionicons
+                          name="star"
+                          size={10}
+                          color="#FBBF24"
+                          style={{ marginRight: 4 }}
+                        />
+                      )}
+                      <Text numberOfLines={1} className="text-[10px] font-bold text-white">
+                        {isHero ? 'Cover Photo' : `Photo #${index + 1}`}
+                      </Text>
+                    </View>
+
+                    {/* Top Right Status / Crisp White Delete Button */}
                     {photo.isUploading ? (
-                      <View className="absolute right-2.5 top-2.5 flex-row items-center rounded-full bg-black/70 px-2.5 py-1 shadow-sm">
+                      <View className="absolute right-2.5 top-2.5 flex-row items-center rounded-full bg-slate-900/80 px-2.5 py-1">
                         <ActivityIndicator
                           size="small"
                           color="#FFF"
                           style={{ transform: [{ scale: 0.65 }] }}
                         />
-                        <Text className="text-[10px] font-bold text-white ml-1">Saving...</Text>
+                        <Text className="text-[10px] font-bold text-white ml-1">Saving</Text>
                       </View>
                     ) : (
                       <TouchableOpacity
                         onPress={() => handleDeletePhoto(photo)}
                         disabled={isDeletingThis || isConfirming}
                         activeOpacity={0.8}
-                        className="absolute right-2.5 top-2.5 h-7 w-7 items-center justify-center rounded-full bg-rose-600/90 shadow-sm">
+                        style={{
+                          shadowColor: '#000',
+                          shadowOpacity: 0.15,
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowRadius: 4,
+                          elevation: 3,
+                        }}
+                        className="absolute right-2.5 top-2.5 h-8 w-8 items-center justify-center rounded-full bg-white/95">
                         {isDeletingThis ? (
-                          <ActivityIndicator size="small" color="white" />
+                          <ActivityIndicator size="small" color="#F6163C" />
                         ) : (
-                          <Ionicons name="trash" size={14} color="white" />
+                          <Ionicons name="trash-outline" size={15} color="#F6163C" />
                         )}
                       </TouchableOpacity>
                     )}
-
-                    {/* Photo Index Tag */}
-                    <View className="absolute bottom-2 left-2.5 rounded-full bg-black/60 px-2.5 py-0.5">
-                      <Text className="text-[10px] font-semibold text-white">
-                        {isHero ? '#1 Main Photo' : `#${index + 1}`}
-                        {index < MIN_REQUIRED_PHOTOS ? ' • Req' : ''}
-                      </Text>
-                    </View>
                   </View>
 
-                  {/* Caption / Description Display */}
-                  <View className="flex-row items-center border-t border-slate-100 bg-white px-3 py-2.5">
-                    <Ionicons name="chatbox-ellipses-outline" size={14} color="#F6163C" />
-                    <Text
-                      className="ml-2 flex-1 text-xs font-semibold text-slate-800"
-                      numberOfLines={1}>
-                      {photo.imageInfo || 'Gym Facility'}
-                    </Text>
+                  {/* Caption Display Bar */}
+                  <View className="flex-row items-center justify-between border-t border-slate-100 bg-white px-3 py-2.5">
+                    <View className="flex-row items-center flex-1 mr-1.5">
+                      <View className="h-6 w-6 items-center justify-center rounded-lg bg-rose-50 mr-2 shrink-0">
+                        <Ionicons name="location-outline" size={13} color="#F6163C" />
+                      </View>
+                      <Text
+                        className="flex-1 text-xs font-bold text-slate-800"
+                        numberOfLines={1}>
+                        {photo.imageInfo || 'Gym Facility'}
+                      </Text>
+                    </View>
+                    <Ionicons name="checkmark-circle" size={15} color="#10B981" />
                   </View>
                 </View>
               );
             }
 
-            // Empty Slot Box (Direct Tap to Upload)
+            // Empty Slot Card (Hero Cover vs Compact 2-Column Grid)
+            if (isHero) {
+              return (
+                <TouchableOpacity
+                  key={`empty_slot_${index}`}
+                  onPress={handleSelectSource}
+                  disabled={isUploading || isConfirming}
+                  activeOpacity={0.75}
+                  className="mb-3.5 w-full overflow-hidden rounded-3xl border-2 border-dashed border-rose-300">
+                  <LinearGradient
+                    colors={['#FFF5F7', '#FFFFFF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    className="h-44 items-center justify-center px-4">
+                    <View className="mb-2.5 h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 border border-rose-200">
+                      <Ionicons name="camera" size={24} color="#F6163C" />
+                    </View>
+                    <Text className="font-bold text-[15px] text-slate-900">
+                      Add Cover Photo
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-slate-500 font-medium text-center">
+                      Tap to upload your gym&apos;s main photo
+                    </Text>
+                    <View className="mt-2.5 rounded-full bg-rose-100/90 px-3 py-1">
+                      <Text className="text-[10px] font-bold uppercase tracking-wider text-[#F6163C]">
+                        Required • Photo #1
+                      </Text>
+                    </View>
+                  </LinearGradient>
+                </TouchableOpacity>
+              );
+            }
+
             return (
               <TouchableOpacity
                 key={`empty_slot_${index}`}
                 onPress={handleSelectSource}
                 disabled={isUploading || isConfirming}
-                activeOpacity={0.7}
-                className={`mb-4 ${isHero ? 'w-full h-52' : 'w-[48%] h-44'
-                  } items-center justify-center rounded-2xl border-2 border-dashed ${
-                    index < MIN_REQUIRED_PHOTOS
-                      ? 'border-rose-300 bg-rose-50/50'
-                      : 'border-slate-200 bg-slate-50/60'
-                  } p-3`}>
-                <View
-                  className={`h-11 w-11 items-center justify-center rounded-full mb-1.5 ${
-                    index < MIN_REQUIRED_PHOTOS ? 'bg-rose-100' : 'bg-slate-100'
-                  }`}>
-                  <Ionicons
-                    name="camera"
-                    size={22}
-                    color={index < MIN_REQUIRED_PHOTOS ? '#F6163C' : '#64748B'}
-                  />
+                activeOpacity={0.75}
+                className={`mb-3.5 w-[48.2%] h-36 justify-between rounded-2xl border-2 border-dashed p-3 ${
+                  isRequiredSlot
+                    ? 'border-rose-300 bg-rose-50/45'
+                    : 'border-slate-200 bg-slate-50/70'
+                }`}>
+                {/* Top Slot Tag */}
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[11px] font-bold text-slate-400">#{index + 1}</Text>
+                  <View
+                    className={`rounded-full px-2 py-0.5 ${
+                      isRequiredSlot ? 'bg-rose-100' : 'bg-slate-200/70'
+                    }`}>
+                    <Text
+                      className={`text-[9.5px] font-bold ${
+                        isRequiredSlot ? 'text-[#F6163C]' : 'text-slate-500'
+                      }`}>
+                      {isRequiredSlot ? 'Required' : 'Optional'}
+                    </Text>
+                  </View>
                 </View>
-                <Text
-                  className={`font-bold text-xs text-center ${
-                    index < MIN_REQUIRED_PHOTOS ? 'text-slate-800' : 'text-slate-600'
-                  }`}>
-                  {isHero
-                    ? '+ Add Main Photo #1 (Required)'
-                    : index < MIN_REQUIRED_PHOTOS
-                    ? `+ Add Photo #${index + 1} (Required)`
-                    : `+ Add Photo #${index + 1} (Optional)`}
-                </Text>
-                <Text className="mt-0.5 text-[10px] text-center text-slate-400">
-                  {index < MIN_REQUIRED_PHOTOS ? 'Required • with caption' : 'Optional • with caption'}
-                </Text>
+
+                {/* Center Camera Icon + Label */}
+                <View className="items-center justify-center my-auto">
+                  <View
+                    className={`h-10 w-10 items-center justify-center rounded-xl mb-1.5 ${
+                      isRequiredSlot ? 'bg-rose-100' : 'bg-white border border-slate-200/80'
+                    }`}>
+                    <Ionicons
+                      name="add"
+                      size={22}
+                      color={isRequiredSlot ? '#F6163C' : '#64748B'}
+                    />
+                  </View>
+                  <Text
+                    className={`font-bold text-xs text-center ${
+                      isRequiredSlot ? 'text-slate-900' : 'text-slate-600'
+                    }`}>
+                    Add Photo
+                  </Text>
+                  <Text className="mt-0.5 text-[10px] text-slate-400 text-center">
+                    With area caption
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -784,13 +910,12 @@ const OnBoarding5 = forwardRef<any, Props>((props, ref) => {
                   <Ionicons name="images" size={22} color="#F6163C" />
                 </View>
                 <View style={{ marginLeft: 12, flex: 1, justifyContent: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E293B' }}>
                       Show More Photo Slots
                     </Text>
                     <View
                       style={{
-                        marginLeft: 8,
                         borderRadius: 999,
                         backgroundColor: '#F6163C',
                         paddingHorizontal: 8,
