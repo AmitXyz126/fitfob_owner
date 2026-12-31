@@ -44,6 +44,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { getApiBaseUrl } from '@/store/useEnvStore';
 import { EnvironmentFooter } from '@/components/EnvironmentFooter';
 import { useUserDetail, useClubOwnerMe } from '@/hooks/useUserDetail';
+import { formatTimingSummaryFromApi } from '@/utility/gymTiming';
 
 const getServiceIcon = (name: string) => {
   const lower = String(name).toLowerCase();
@@ -358,19 +359,13 @@ const resolveTimingRange = (
 
   // 1. Check scheduling object
   if (parsedScheduling && typeof parsedScheduling === 'object') {
-    if (parsedScheduling.everyday) {
-      const open = formatDisplayTime(parsedScheduling.everyday.openingTime, 6);
-      const close = formatDisplayTime(parsedScheduling.everyday.closingTime, 22);
-      return `${open} - ${close}`;
-    }
-
-    const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-    const activeDays = dayKeys.filter((k) => parsedScheduling[k]);
-    if (activeDays.length > 0) {
-      const first = parsedScheduling[activeDays[0]];
-      const open = formatDisplayTime(first.openingTime, 6);
-      const close = formatDisplayTime(first.closingTime, 22);
-      return `${open} - ${close}`;
+    const summary = formatTimingSummaryFromApi(
+      parsedScheduling,
+      rawOpen || everydayOpen,
+      rawClose || everydayClose
+    );
+    if (summary) {
+      return summary;
     }
   }
 

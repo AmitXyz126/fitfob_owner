@@ -185,10 +185,15 @@ export const useUserDetail = (options?: UseUserDetailOptions) => {
       // Toast.show({ type: 'success', text1: 'Club Configured! ⚙️' });
     },
     onError: (error: any) => {
+      const errData = error?.response?.data;
       Toast.show({
         type: 'error',
         text1: 'Step 4 Error',
-        text2: error.response?.data?.message || 'Failed to configure club',
+        text2:
+          errData?.error?.message ||
+          errData?.message ||
+          error?.message ||
+          'Failed to configure club',
       });
     },
   });
